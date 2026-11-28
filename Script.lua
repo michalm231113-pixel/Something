@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local ContextActionService = game:GetService("ContextActionService")
+warn("[MegaPanel] Boot checkpoint 1: script started")
 -- This panel is a client-side Studio test LocalScript.
 if not RunService:IsClient() then
     warn("[MegaPanel] This file must run as a LocalScript on the client.")
@@ -15,12 +16,14 @@ if not LocalPlayer then
     warn("[MegaPanel] Players.LocalPlayer is unavailable. Put this LocalScript in StarterPlayerScripts.")
     return
 end
+warn("[MegaPanel] Boot checkpoint 2: LocalPlayer found")
 
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
 if not PlayerGui then
     warn("[MegaPanel] PlayerGui did not become available within 10 seconds.")
     return
 end
+warn("[MegaPanel] Boot checkpoint 3: PlayerGui found")
 local milion = 1000000
 local CONFIG = {
     UI = {
@@ -351,6 +354,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 gui.DisplayOrder = CONFIG.UI.DisplayOrder
 gui.Enabled = true
 gui.Parent = PlayerGui
+warn("[MegaPanel] Boot checkpoint 4: ScreenGui parented to PlayerGui")
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainPanel"
 mainFrame.Size = UDim2.fromOffset(CONFIG.UI.MainSize.X, CONFIG.UI.MainSize.Y)
@@ -358,7 +362,9 @@ mainFrame.Position = CONFIG.UI.MainPosition
 mainFrame.BackgroundColor3 = CONFIG.UI.Panel
 mainFrame.BorderSizePixel = 0
 mainFrame.ZIndex = 1000
+mainFrame.Visible = true
 mainFrame.Parent = gui
+warn("[MegaPanel] Boot checkpoint 5: main frame parented; panel should be visible")
 addCorner(mainFrame, CONFIG.UI.CornerRadius)
 applySciFiSurface(mainFrame)
 local title = Instance.new("TextLabel")
