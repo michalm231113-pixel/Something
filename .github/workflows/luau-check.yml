@@ -1,0 +1,27 @@
+name: Luau syntax check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "script.lua"
+      - ".github/workflows/luau-check.yml"
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+      - name: Check out Luau compiler
+        uses: actions/checkout@v4
+        with:
+          repository: luau-lang/luau
+          path: luau
+      - name: Configure Luau
+        run: cmake -S luau -B luau/build -DCMAKE_BUILD_TYPE=Release
+      - name: Build Luau compiler
+        run: cmake --build luau/build --target Luau.Compile.CLI --parallel 2
+      - name: Compile project script
+        run: luau/build/luau-compile script.lua
