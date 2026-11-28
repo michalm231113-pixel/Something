@@ -555,7 +555,7 @@ _MP.initialize = function()
     end
     _MP.infiniteJumpButton = _MP.createMainButton("Inf. Jump: OFF", _MP.CONFIG.FeatureKeys.InfiniteJump)
     _MP.flyButton = _MP.createMainButton("Flying: OFF", _MP.CONFIG.FeatureKeys.Fly)
-    _MP.aimbotButton = _MP.createMainButton("Aimbot: OFF", _MP.CONFIG.FeatureKeys.Aimbot)
+    _MP.aimbotButton = _MP.createMainButton("Aim Assist: OFF", _MP.CONFIG.FeatureKeys.Aimbot)
     _MP.noclipButton = _MP.createMainButton("Noclip: OFF", _MP.CONFIG.FeatureKeys.Noclip)
     _MP.bhopButton = _MP.createMainButton("Bhop: OFF", _MP.CONFIG.FeatureKeys.Bhop)
     _MP.highlightButton = _MP.createMainButton("Highlight: ON", _MP.CONFIG.FeatureKeys.Highlight)
@@ -842,7 +842,7 @@ _MP.initialize = function()
     _MP.aimLabTitle.Size = UDim2.new(1, -54, 0, 34)
     _MP.aimLabTitle.Position = UDim2.fromOffset(12, 8)
     _MP.aimLabTitle.BackgroundTransparency = 1
-    _MP.aimLabTitle.Text = "AIM LAB // STUDIO"
+    _MP.aimLabTitle.Text = "AIM ASSIST // TARGETING"
     _MP.aimLabTitle.TextColor3 = _MP.CONFIG.UI.Orange
     _MP.aimLabTitle.TextSize = 18
     _MP.aimLabTitle.Font = Enum.Font.GothamBold
@@ -871,7 +871,7 @@ _MP.initialize = function()
     _MP.aimLabStatus.Position = UDim2.fromOffset(12, 48)
     _MP.aimLabStatus.BackgroundColor3 = _MP.CONFIG.UI.Darker
     _MP.aimLabStatus.BorderSizePixel = 0
-    _MP.aimLabStatus.Text = "STUDIO MODE • READY"
+    _MP.aimLabStatus.Text = "AIM ASSIST • READY"
     _MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Green
     _MP.aimLabStatus.TextSize = 11
     _MP.aimLabStatus.Font = Enum.Font.GothamBold
@@ -1303,6 +1303,8 @@ _MP.initialize = function()
         value = math.clamp(value, _MP.CONFIG.WalkSpeed.Min, _MP.CONFIG.WalkSpeed.Max)
         _MP.state.WalkSpeed = value
         _MP.walkSpeedInput.Text = tostring(value)
+        _MP.state.WalkSpeedEnabled = true
+        _MP.setButtonState(_MP.walkSpeedToggle, true, "WalkSpeed: ON")
         _MP.applyWalkSpeed()
     end
     _MP.applyJumpPower = function()
@@ -1326,6 +1328,8 @@ _MP.initialize = function()
         value = math.clamp(value, _MP.CONFIG.JumpPower.Min, _MP.CONFIG.JumpPower.Max)
         _MP.state.JumpPower = value
         _MP.jumpPowerInput.Text = tostring(value)
+        _MP.state.JumpPowerEnabled = true
+        _MP.setButtonState(_MP.jumpPowerToggle, true, "JumpPower: ON")
         _MP.applyJumpPower()
     end
     _MP.setFlySpeed = function(value)
@@ -2180,9 +2184,8 @@ _MP.initialize = function()
     end
     _MP.aimbotCameraState = nil
     _MP.refreshAimLabUI = function()
-        local inStudio = _MP.RunService:IsStudio()
-        _MP.aimLabStatus.Text = inStudio and "STUDIO MODE • READY" or "STUDIO ONLY • BLOCKED"
-        _MP.aimLabStatus.TextColor3 = inStudio and _MP.CONFIG.UI.Green or _MP.CONFIG.UI.Red
+        _MP.aimLabStatus.Text = _MP.state.Aimbot and "AIM ASSIST • ACTIVE" or "AIM ASSIST • READY"
+        _MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Green
 
         _MP.setButtonState(
             _MP.aimLabMasterButton,
@@ -2283,15 +2286,6 @@ _MP.initialize = function()
     end
 
     _MP.setAimbot = function(enabled)
-        if enabled and not _MP.RunService:IsStudio() then
-            _MP.state.Aimbot = false
-            _MP.setCurrentTarget(nil)
-            _MP.setButtonState(_MP.aimbotButton, false, "Aimbot: OFF")
-            warn("[MegaPanel] Funkcja testowego celowania jest dostępna wyłącznie w Roblox Studio.")
-            _MP.refreshAimLabUI()
-            return
-        end
-
         _MP.state.Aimbot = enabled
         if enabled then
             _MP.state.TargetIndex = 1
@@ -2304,7 +2298,7 @@ _MP.initialize = function()
         _MP.setButtonState(
             _MP.aimbotButton,
             enabled,
-            "Aimbot: " .. (enabled and "ON" or "OFF")
+            "Aim Assist: " .. (enabled and "ON" or "OFF")
         )
         _MP.refreshAimLabUI()
         if not enabled then
@@ -2314,11 +2308,6 @@ _MP.initialize = function()
 
     _MP.updateAimbot = function(deltaTime)
         if not _MP.state.Aimbot then
-            return
-        end
-
-        if not _MP.RunService:IsStudio() then
-            _MP.setAimbot(false)
             return
         end
 
@@ -2885,7 +2874,7 @@ _MP.initialize = function()
     _MP.safeCall("initial highlight refresh", _MP.refreshHighlights)
     _MP.setButtonState(_MP.infiniteJumpButton, _MP.state.InfiniteJump, "Inf. Jump: " .. (_MP.state.InfiniteJump and "ON" or "OFF"))
     _MP.setButtonState(_MP.flyButton, _MP.state.Flying, "Flying: " .. (_MP.state.Flying and "ON" or "OFF"))
-    _MP.setButtonState(_MP.aimbotButton, _MP.state.Aimbot, "Aimbot: " .. (_MP.state.Aimbot and "ON" or "OFF"))
+    _MP.setButtonState(_MP.aimbotButton, _MP.state.Aimbot, "Aim Assist: " .. (_MP.state.Aimbot and "ON" or "OFF"))
     _MP.refreshAimLabUI()
     _MP.setButtonState(_MP.noclipButton, _MP.state.Noclip, "Noclip: " .. (_MP.state.Noclip and "ON" or "OFF"))
     _MP.setButtonState(_MP.bhopButton, _MP.state.Bhop, "Bhop: " .. (_MP.state.Bhop and "ON" or "OFF"))
