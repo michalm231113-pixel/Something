@@ -102,6 +102,9 @@ local CONFIG = {
     AntiAFK = {
         ClickDelay = 0.15,
     },
+    Character = {
+        PartTimeout = 10,
+    },
     FeatureKeys = {
         ToggleGui = Enum.KeyCode.F1,
         Fly = Enum.KeyCode.F,
@@ -1154,8 +1157,12 @@ local function toggleGuiVisibility()
 end
 local function getCharacterParts()
     Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    if not Character then
+        return false
+    end
     Humanoid = Character:FindFirstChildOfClass("Humanoid")
     HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+    return Humanoid ~= nil and HumanoidRootPart ~= nil
 end
 local function isCharacterReady()
     return Character
@@ -1544,7 +1551,9 @@ local function updateFlyControllerMode()
                 Humanoid.PlatformStand = false
                 Humanoid.AutoRotate = false
             end
-            createFlyControllers(vehicleRoot, true)
+            if not createFlyControllers(vehicleRoot, true) then
+                stopFlying()
+            end
         end
     else
         if flyVehicleMode then
@@ -1553,7 +1562,9 @@ local function updateFlyControllerMode()
                 Humanoid.AutoRotate = false
                 Humanoid.PlatformStand = true
             end
-            createFlyControllers(HumanoidRootPart, false)
+            if not createFlyControllers(HumanoidRootPart, false) then
+                stopFlying()
+            end
         end
     end
 end
@@ -2620,12 +2631,23 @@ local function setupMovementWatchers()
     addConnection(jumpPowerChangedConnection)
 end
 local function setupCharacter(newCharacter)
-    Character = newCharacter
-    Humanoid = Character:WaitForChild("Humanoid")
-    HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
     if state.Flying then
         destroyFlyControllers()
     end
+    if not newCharacter or destroyed then
+        return false
+    end
+    local newHumanoid = newCharacter:FindFirstChildOfClass("Humanoid")
+        or newCharacter:WaitForChild("Humanoid", CONFIG.Character.PartTimeout)
+    local newRootPart = newCharacter:FindFirstChild("HumanoidRootPart")
+        or newCharacter:WaitForChild("HumanoidRootPart", CONFIG.Character.PartTimeout)
+    if destroyed or LocalPlayer.Character ~= newCharacter or not newHumanoid or not newRootPart then
+        warn("[MegaPanel V14] Character setup skipped because the Humanoid or HumanoidRootPart was unavailable.")
+        return false
+    end
+    Character = newCharacter
+    Humanoid = newHumanoid
+    HumanoidRootPart = newRootPart
     gameWalkSpeed = Humanoid.WalkSpeed
     gameJumpPower = Humanoid.JumpPower
     gameUseJumpPower = Humanoid.UseJumpPower
@@ -2654,6 +2676,7 @@ local function setupCharacter(newCharacter)
             safeCall("post-respawn highlight refresh", refreshHighlights)
         end
     end)
+    return true
 end
 addConnection(LocalPlayer.CharacterAdded:Connect(function(newCharacter)
     safeCall("CharacterAdded setup", function()
@@ -2663,7 +2686,9 @@ addConnection(LocalPlayer.CharacterAdded:Connect(function(newCharacter)
             stopFlying()
         end
         table.clear(noclipOriginal)
-        setupCharacter(newCharacter)
+        if not setupCharacter(newCharacter) then
+            return
+        end
         setupMovementWatchers()
         if shouldNoclipAgain then
             state.Noclip = true
@@ -2678,6 +2703,20 @@ addConnection(LocalPlayer.CharacterAdded:Connect(function(newCharacter)
             end)
         end
     end)
+end))
+addConnection(LocalPlayer.CharacterRemoving:Connect(function(oldCharacter)
+    if oldCharacter ~= Character then
+        return
+    end
+    destroyFlyControllers()
+    table.clear(noclipOriginal)
+    if humanoidDiedConnection then
+        disconnectConnection(humanoidDiedConnection)
+        humanoidDiedConnection = nil
+    end
+    Character = nil
+    Humanoid = nil
+    HumanoidRootPart = nil
 end))
 local lastNoclipUpdate = 0
 local fpsFrames = 0
