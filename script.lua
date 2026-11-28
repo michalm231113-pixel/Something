@@ -1,31 +1,33 @@
-local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local Lighting = game:GetService("Lighting")
-local ContextActionService = game:GetService("ContextActionService")
+local _MP = {}
+-- Module-level values share one namespace to stay below Luau's 200 local-register limit.
+_MP.Players = game:GetService("Players")
+_MP.UserInputService = game:GetService("UserInputService")
+_MP.RunService = game:GetService("RunService")
+_MP.TweenService = game:GetService("TweenService")
+_MP.Lighting = game:GetService("Lighting")
+_MP.ContextActionService = game:GetService("ContextActionService")
 warn("[MegaPanel] Boot checkpoint 1: script started")
 -- This panel is a client-side Studio test LocalScript.
-if not RunService:IsClient() then
+if not _MP.RunService:IsClient() then
     warn("[MegaPanel] This file must run as a LocalScript on the client.")
     return
 end
 
-local LocalPlayer = Players.LocalPlayer
-if not LocalPlayer then
+_MP.LocalPlayer = _MP.Players.LocalPlayer
+if not _MP.LocalPlayer then
     warn("[MegaPanel] Players.LocalPlayer is unavailable. Put this LocalScript in StarterPlayerScripts.")
     return
 end
 warn("[MegaPanel] Boot checkpoint 2: LocalPlayer found")
 
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
-if not PlayerGui then
+_MP.PlayerGui = _MP.LocalPlayer:WaitForChild("PlayerGui", 10)
+if not _MP.PlayerGui then
     warn("[MegaPanel] PlayerGui did not become available within 10 seconds.")
     return
 end
 warn("[MegaPanel] Boot checkpoint 3: PlayerGui found")
-local milion = 1000000
-local CONFIG = {
+_MP.milion = 1000000
+_MP.CONFIG = {
     UI = {
         DisplayOrder = 2147483647,
         MainSize = Vector2.new(250, 590),
@@ -55,17 +57,17 @@ local CONFIG = {
     WalkSpeed = {
         DefaultCustom = 50,
         Min = 1,
-        Max = milion,
+        Max = _MP.milion,
     },
     JumpPower = {
         DefaultCustom = 50,
         Min = 0,
-        Max = milion,
+        Max = _MP.milion,
     },
     Fly = {
         DefaultSpeed = 100,
         MinSpeed = 10,
-        MaxSpeed = milion,
+        MaxSpeed = _MP.milion,
     },
     Aimbot = {
         Smoothness = 0.35,
@@ -122,7 +124,7 @@ local CONFIG = {
         LocalPlayer = Enum.KeyCode.Y,
     },
 }
-local function safeCall(label, callback, ...)
+_MP.safeCall = function(label, callback, ...)
     local ok, result = pcall(callback, ...)
     if not ok then
         warn("[MegaPanel V13] " .. tostring(label) .. " failed:", result)
@@ -130,7 +132,7 @@ local function safeCall(label, callback, ...)
     end
     return result
 end
-local state = {
+_MP.state = {
     InfiniteJump = false,
     Flying = false,
     Noclip = false,
@@ -142,34 +144,34 @@ local state = {
     AntiAFK = false,
     WalkSpeedEnabled = false,
     JumpPowerEnabled = false,
-    WalkSpeed = CONFIG.WalkSpeed.DefaultCustom,
-    JumpPower = CONFIG.JumpPower.DefaultCustom,
-    FlySpeed = CONFIG.Fly.DefaultSpeed,
+    WalkSpeed = _MP.CONFIG.WalkSpeed.DefaultCustom,
+    JumpPower = _MP.CONFIG.JumpPower.DefaultCustom,
+    FlySpeed = _MP.CONFIG.Fly.DefaultSpeed,
     TargetIndex = 1,
     CurrentTarget = nil,
 }
-local Character
-local Humanoid
-local HumanoidRootPart
-local gameWalkSpeed = 16
-local gameJumpPower = 50
-local gameUseJumpPower = true
-local humanoidDiedConnection
-local walkSpeedChangedConnection
-local jumpPowerChangedConnection
-local Connections = {}
-local PlayerConnections = {}
-local InstanceConnections = {}
-local ActionNames = {}
-local destroyed = false
-local shutdownFunction
-local function addConnection(connection)
+_MP.Character
+_MP.Humanoid
+_MP.HumanoidRootPart
+_MP.gameWalkSpeed = 16
+_MP.gameJumpPower = 50
+_MP.gameUseJumpPower = true
+_MP.humanoidDiedConnection
+_MP.walkSpeedChangedConnection
+_MP.jumpPowerChangedConnection
+_MP.Connections = {}
+_MP.PlayerConnections = {}
+_MP.InstanceConnections = {}
+_MP.ActionNames = {}
+_MP.destroyed = false
+_MP.shutdownFunction
+_MP.addConnection = function(connection)
     if connection then
-        table.insert(Connections, connection)
+        table.insert(_MP.Connections, connection)
     end
     return connection
 end
-local function disconnectConnection(connection)
+_MP.disconnectConnection = function(connection)
     if not connection then
         return
     end
@@ -178,87 +180,87 @@ local function disconnectConnection(connection)
         connection:Disconnect()
     end
 
-    for index = #Connections, 1, -1 do
-        if Connections[index] == connection then
-            table.remove(Connections, index)
+    for index = #_MP.Connections, 1, -1 do
+        if _MP.Connections[index] == connection then
+            table.remove(_MP.Connections, index)
         end
     end
 end
-local function addInstanceConnection(instance, connection)
+_MP.addInstanceConnection = function(instance, connection)
     if not instance or not connection then
         return connection
     end
 
-    local instanceList = InstanceConnections[instance]
+    local instanceList = _MP.InstanceConnections[instance]
     if not instanceList then
         instanceList = {}
-        InstanceConnections[instance] = instanceList
+        _MP.InstanceConnections[instance] = instanceList
     end
 
     table.insert(instanceList, connection)
-    return addConnection(connection)
+    return _MP.addConnection(connection)
 end
-local function disconnectInstanceConnections(instance)
-    local instanceList = InstanceConnections[instance]
+_MP.disconnectInstanceConnections = function(instance)
+    local instanceList = _MP.InstanceConnections[instance]
     if not instanceList then
         return
     end
 
     for index = #instanceList, 1, -1 do
-        disconnectConnection(instanceList[index])
+        _MP.disconnectConnection(instanceList[index])
     end
 
-    InstanceConnections[instance] = nil
+    _MP.InstanceConnections[instance] = nil
 end
-local function addPlayerConnection(player, connection)
+_MP.addPlayerConnection = function(player, connection)
     if not player or not connection then
         return connection
     end
 
-    local playerList = PlayerConnections[player]
+    local playerList = _MP.PlayerConnections[player]
     if not playerList then
         playerList = {}
-        PlayerConnections[player] = playerList
+        _MP.PlayerConnections[player] = playerList
     end
 
     table.insert(playerList, connection)
-    return addConnection(connection)
+    return _MP.addConnection(connection)
 end
-local function disconnectPlayerConnections(player)
-    local playerList = PlayerConnections[player]
+_MP.disconnectPlayerConnections = function(player)
+    local playerList = _MP.PlayerConnections[player]
     if not playerList then
         return
     end
 
     for index = #playerList, 1, -1 do
-        disconnectConnection(playerList[index])
+        _MP.disconnectConnection(playerList[index])
     end
 
-    PlayerConnections[player] = nil
+    _MP.PlayerConnections[player] = nil
 end
-local function cleanupConnections()
-    while #Connections > 0 do
-        local connection = table.remove(Connections)
+_MP.cleanupConnections = function()
+    while #_MP.Connections > 0 do
+        local connection = table.remove(_MP.Connections)
         if connection and connection.Connected then
             connection:Disconnect()
         end
     end
 
-    table.clear(PlayerConnections)
-    table.clear(InstanceConnections)
+    table.clear(_MP.PlayerConnections)
+    table.clear(_MP.InstanceConnections)
 end
-local existingShutdownFunction = PlayerGui:FindFirstChild("MegaPanelV13_Shutdown")
-if existingShutdownFunction then
-    if existingShutdownFunction:IsA("BindableFunction") then
-        safeCall("cleanup previous panel instance", function()
-            existingShutdownFunction:Invoke()
+_MP.existingShutdownFunction = _MP.PlayerGui:FindFirstChild("MegaPanelV13_Shutdown")
+if _MP.existingShutdownFunction then
+    if _MP.existingShutdownFunction:IsA("BindableFunction") then
+        _MP.safeCall("cleanup previous panel instance", function()
+            _MP.existingShutdownFunction:Invoke()
         end)
     end
-    if existingShutdownFunction.Parent then
-        existingShutdownFunction:Destroy()
+    if _MP.existingShutdownFunction.Parent then
+        _MP.existingShutdownFunction:Destroy()
     end
 end
-RunService:UnbindFromRenderStep("MegaPanelV13_Render")
+_MP.RunService:UnbindFromRenderStep("MegaPanelV13_Render")
 for _, actionName in ipairs({
     "MegaPanelV13_ToggleGui",
     "MegaPanelV13_Fly",
@@ -275,21 +277,21 @@ for _, actionName in ipairs({
     "MegaPanelV13_LocalPlayer",
     "MegaPanelV14_AimLab",
 }) do
-    ContextActionService:UnbindAction(actionName)
+    _MP.ContextActionService:UnbindAction(actionName)
 end
-local existingGui = PlayerGui:FindFirstChild("MegaPanelV13")
-if existingGui then
-    safeCall("destroy old GUI", function()
-        existingGui:Destroy()
+_MP.existingGui = _MP.PlayerGui:FindFirstChild("MegaPanelV13")
+if _MP.existingGui then
+    _MP.safeCall("destroy old GUI", function()
+        _MP.existingGui:Destroy()
     end)
 end
-local function addCorner(instance, radius)
+_MP.addCorner = function(instance, radius)
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, radius or CONFIG.UI.CornerRadius)
+    corner.CornerRadius = UDim.new(0, radius or _MP.CONFIG.UI.CornerRadius)
     corner.Parent = instance
     return corner
 end
-local function addStroke(instance, color, transparency, thickness)
+_MP.addStroke = function(instance, color, transparency, thickness)
     local stroke = Instance.new("UIStroke")
     stroke.Color = color or Color3.new(1, 1, 1)
     stroke.Transparency = transparency or 0
@@ -297,7 +299,7 @@ local function addStroke(instance, color, transparency, thickness)
     stroke.Parent = instance
     return stroke
 end
-local function addPadding(instance, left, right, top, bottom)
+_MP.addPadding = function(instance, left, right, top, bottom)
     local padding = Instance.new("UIPadding")
     padding.PaddingLeft = UDim.new(0, left or 0)
     padding.PaddingRight = UDim.new(0, right or 0)
@@ -306,9 +308,9 @@ local function addPadding(instance, left, right, top, bottom)
     padding.Parent = instance
     return padding
 end
-local function getKeyDisplay(keyCode)
-    local display = safeCall("get key display", function()
-        return UserInputService:GetStringForKeyCode(keyCode)
+_MP.getKeyDisplay = function(keyCode)
+    local display = _MP.safeCall("get key display", function()
+        return _MP.UserInputService:GetStringForKeyCode(keyCode)
     end)
     if display and display ~= "" then
         return string.upper(display)
@@ -316,8 +318,8 @@ local function getKeyDisplay(keyCode)
     local raw = tostring(keyCode):gsub("Enum.KeyCode.", "")
     return string.upper(raw)
 end
-local function applySciFiSurface(frame)
-    frame.BackgroundColor3 = CONFIG.UI.Dark
+_MP.applySciFiSurface = function(frame)
+    frame.BackgroundColor3 = _MP.CONFIG.UI.Dark
     frame.BackgroundTransparency = 0.04
     frame.BorderSizePixel = 0
     frame.ClipsDescendants = true
@@ -329,7 +331,7 @@ local function applySciFiSurface(frame)
     })
     gradient.Rotation = 38
     gradient.Parent = frame
-    addStroke(frame, Color3.fromRGB(255, 255, 255), 0.12, 1.25)
+    _MP.addStroke(frame, Color3.fromRGB(255, 255, 255), 0.12, 1.25)
     local width = math.max(frame.Size.X.Offset, 180)
     local height = math.max(frame.Size.Y.Offset, 100)
     local spacing = 36
@@ -339,121 +341,121 @@ local function applySciFiSurface(frame)
             stud.Name = "ClassicStud"
             stud.Size = UDim2.fromOffset(6, 6)
             stud.Position = UDim2.fromOffset(x, y)
-            stud.BackgroundColor3 = CONFIG.UI.Stud
+            stud.BackgroundColor3 = _MP.CONFIG.UI.Stud
             stud.BackgroundTransparency = 0.91
             stud.BorderSizePixel = 0
             stud.ZIndex = frame.ZIndex
             stud.Parent = frame
-            addCorner(stud, 3)
-            addStroke(stud, Color3.fromRGB(255, 255, 255), 0.92, 1)
+            _MP.addCorner(stud, 3)
+            _MP.addStroke(stud, Color3.fromRGB(255, 255, 255), 0.92, 1)
         end
     end
 end
-local gui = Instance.new("ScreenGui")
-gui.Name = "MegaPanelV13"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-gui.DisplayOrder = CONFIG.UI.DisplayOrder
-gui.Enabled = true
-gui.Parent = PlayerGui
+_MP.gui = Instance.new("ScreenGui")
+_MP.gui.Name = "MegaPanelV13"
+_MP.gui.ResetOnSpawn = false
+_MP.gui.IgnoreGuiInset = true
+_MP.gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+_MP.gui.DisplayOrder = _MP.CONFIG.UI.DisplayOrder
+_MP.gui.Enabled = true
+_MP.gui.Parent = _MP.PlayerGui
 warn("[MegaPanel] Boot checkpoint 4: ScreenGui parented to PlayerGui")
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainPanel"
-mainFrame.Size = UDim2.fromOffset(CONFIG.UI.MainSize.X, CONFIG.UI.MainSize.Y)
-mainFrame.Position = CONFIG.UI.MainPosition
-mainFrame.BackgroundColor3 = CONFIG.UI.Panel
-mainFrame.BorderSizePixel = 0
-mainFrame.ZIndex = 1000
-mainFrame.Visible = true
-mainFrame.Parent = gui
+_MP.mainFrame = Instance.new("Frame")
+_MP.mainFrame.Name = "MainPanel"
+_MP.mainFrame.Size = UDim2.fromOffset(_MP.CONFIG.UI.MainSize.X, _MP.CONFIG.UI.MainSize.Y)
+_MP.mainFrame.Position = _MP.CONFIG.UI.MainPosition
+_MP.mainFrame.BackgroundColor3 = _MP.CONFIG.UI.Panel
+_MP.mainFrame.BorderSizePixel = 0
+_MP.mainFrame.ZIndex = 1000
+_MP.mainFrame.Visible = true
+_MP.mainFrame.Parent = _MP.gui
 warn("[MegaPanel] Boot checkpoint 5: main frame parented; panel should be visible")
-addCorner(mainFrame, CONFIG.UI.CornerRadius)
-applySciFiSurface(mainFrame)
-local title = Instance.new("TextLabel")
-title.Name = "Title"
-title.Size = UDim2.new(1, -54, 0, 38)
-title.Position = UDim2.fromOffset(12, 8)
-title.BackgroundTransparency = 1
-title.Text = "MEGA PANEL V14"
-title.TextColor3 = Color3.fromRGB(217, 95, 2)
-title.TextSize = 20
-title.Font = Enum.Font.GothamBold
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.ZIndex = 1001
-title.Parent = mainFrame
-local versionLabel = Instance.new("TextLabel")
-versionLabel.Name = "VersionLabel"
-versionLabel.Size = UDim2.new(1, -24, 0, 20)
-versionLabel.Position = UDim2.fromOffset(12, 43)
-versionLabel.BackgroundTransparency = 1
-versionLabel.Text = "COSMIC • V14 • LOCAL"
-versionLabel.TextColor3 = CONFIG.UI.Gray
-versionLabel.TextSize = 11
-versionLabel.Font = Enum.Font.Gotham
-versionLabel.TextXAlignment = Enum.TextXAlignment.Left
-versionLabel.ZIndex = 1001
-versionLabel.Parent = mainFrame
-local closeButton = Instance.new("TextButton")
-closeButton.Name = "Close"
-closeButton.Size = UDim2.fromOffset(32, 32)
-closeButton.Position = UDim2.new(1, -42, 0, 8)
-closeButton.BackgroundColor3 = CONFIG.UI.Button
-closeButton.Text = "X"
-closeButton.TextColor3 = Color3.new(1, 1, 1)
-closeButton.TextSize = 16
-closeButton.Font = Enum.Font.GothamBold
-closeButton.AutoButtonColor = false
-closeButton.ZIndex = 1005
-closeButton.Parent = mainFrame
-addCorner(closeButton, 7)
-addStroke(closeButton, Color3.fromRGB(255, 255, 255), 0.42, 1)
-local targetStatus = Instance.new("TextLabel")
-targetStatus.Name = "TargetStatus"
-targetStatus.Size = UDim2.new(1, -24, 0, 28)
-targetStatus.Position = UDim2.fromOffset(12, 72)
-targetStatus.BackgroundColor3 = CONFIG.UI.Darker
-targetStatus.Text = "TARGET: NONE"
-targetStatus.TextColor3 = CONFIG.UI.Gray
-targetStatus.TextSize = 12
-targetStatus.Font = Enum.Font.GothamBold
-targetStatus.TextXAlignment = Enum.TextXAlignment.Left
-targetStatus.ZIndex = 1001
-targetStatus.Parent = mainFrame
-addCorner(targetStatus, 7)
-addStroke(targetStatus, Color3.fromRGB(255, 255, 255), 0.78, 1)
-addPadding(targetStatus, 10, 8, 0, 0)
-local buttonIndex = 0
-local function createButton(parent, text, keyCode)
-    buttonIndex += 1
+_MP.addCorner(_MP.mainFrame, _MP.CONFIG.UI.CornerRadius)
+_MP.applySciFiSurface(_MP.mainFrame)
+_MP.title = Instance.new("TextLabel")
+_MP.title.Name = "Title"
+_MP.title.Size = UDim2.new(1, -54, 0, 38)
+_MP.title.Position = UDim2.fromOffset(12, 8)
+_MP.title.BackgroundTransparency = 1
+_MP.title.Text = "MEGA PANEL V14"
+_MP.title.TextColor3 = Color3.fromRGB(217, 95, 2)
+_MP.title.TextSize = 20
+_MP.title.Font = Enum.Font.GothamBold
+_MP.title.TextXAlignment = Enum.TextXAlignment.Left
+_MP.title.ZIndex = 1001
+_MP.title.Parent = _MP.mainFrame
+_MP.versionLabel = Instance.new("TextLabel")
+_MP.versionLabel.Name = "VersionLabel"
+_MP.versionLabel.Size = UDim2.new(1, -24, 0, 20)
+_MP.versionLabel.Position = UDim2.fromOffset(12, 43)
+_MP.versionLabel.BackgroundTransparency = 1
+_MP.versionLabel.Text = "COSMIC • V14 • LOCAL"
+_MP.versionLabel.TextColor3 = _MP.CONFIG.UI.Gray
+_MP.versionLabel.TextSize = 11
+_MP.versionLabel.Font = Enum.Font.Gotham
+_MP.versionLabel.TextXAlignment = Enum.TextXAlignment.Left
+_MP.versionLabel.ZIndex = 1001
+_MP.versionLabel.Parent = _MP.mainFrame
+_MP.closeButton = Instance.new("TextButton")
+_MP.closeButton.Name = "Close"
+_MP.closeButton.Size = UDim2.fromOffset(32, 32)
+_MP.closeButton.Position = UDim2.new(1, -42, 0, 8)
+_MP.closeButton.BackgroundColor3 = _MP.CONFIG.UI.Button
+_MP.closeButton.Text = "X"
+_MP.closeButton.TextColor3 = Color3.new(1, 1, 1)
+_MP.closeButton.TextSize = 16
+_MP.closeButton.Font = Enum.Font.GothamBold
+_MP.closeButton.AutoButtonColor = false
+_MP.closeButton.ZIndex = 1005
+_MP.closeButton.Parent = _MP.mainFrame
+_MP.addCorner(_MP.closeButton, 7)
+_MP.addStroke(_MP.closeButton, Color3.fromRGB(255, 255, 255), 0.42, 1)
+_MP.targetStatus = Instance.new("TextLabel")
+_MP.targetStatus.Name = "TargetStatus"
+_MP.targetStatus.Size = UDim2.new(1, -24, 0, 28)
+_MP.targetStatus.Position = UDim2.fromOffset(12, 72)
+_MP.targetStatus.BackgroundColor3 = _MP.CONFIG.UI.Darker
+_MP.targetStatus.Text = "TARGET: NONE"
+_MP.targetStatus.TextColor3 = _MP.CONFIG.UI.Gray
+_MP.targetStatus.TextSize = 12
+_MP.targetStatus.Font = Enum.Font.GothamBold
+_MP.targetStatus.TextXAlignment = Enum.TextXAlignment.Left
+_MP.targetStatus.ZIndex = 1001
+_MP.targetStatus.Parent = _MP.mainFrame
+_MP.addCorner(_MP.targetStatus, 7)
+_MP.addStroke(_MP.targetStatus, Color3.fromRGB(255, 255, 255), 0.78, 1)
+_MP.addPadding(_MP.targetStatus, 10, 8, 0, 0)
+_MP.buttonIndex = 0
+_MP.createButton = function(parent, text, keyCode)
+    _MP.buttonIndex += 1
     local button = Instance.new("TextButton")
     button.Name = "Button_" .. buttonIndex
     button.Size = UDim2.new(1, -24, 0, 40)
-    button.BackgroundColor3 = CONFIG.UI.Button
+    button.BackgroundColor3 = _MP.CONFIG.UI.Button
     button.BorderSizePixel = 0
     button.AutoButtonColor = false
     button.Text = ""
     button.ZIndex = 1001
     button.Parent = parent
-    addCorner(button, CONFIG.UI.ButtonCornerRadius)
-    addStroke(button, Color3.fromRGB(255, 255, 255), 0.56, 1)
+    _MP.addCorner(button, _MP.CONFIG.UI.ButtonCornerRadius)
+    _MP.addStroke(button, Color3.fromRGB(255, 255, 255), 0.56, 1)
     local edgeAccent = Instance.new("Frame")
     edgeAccent.Name = "OrangeAccent"
     edgeAccent.Size = UDim2.new(0, 3, 1, -12)
     edgeAccent.Position = UDim2.fromOffset(4, 6)
-    edgeAccent.BackgroundColor3 = CONFIG.UI.Orange
+    edgeAccent.BackgroundColor3 = _MP.CONFIG.UI.Orange
     edgeAccent.BorderSizePixel = 0
     edgeAccent.ZIndex = 1002
     edgeAccent.Parent = button
-    addCorner(edgeAccent, 2)
+    _MP.addCorner(edgeAccent, 2)
     local buttonText = Instance.new("TextLabel")
     buttonText.Name = "Text"
     buttonText.Size = UDim2.new(1, keyCode and -68 or -20, 1, 0)
     buttonText.Position = UDim2.fromOffset(10, 0)
     buttonText.BackgroundTransparency = 1
     buttonText.Text = text
-    buttonText.TextColor3 = CONFIG.UI.White
-    buttonText.TextStrokeColor3 = CONFIG.UI.Orange
+    buttonText.TextColor3 = _MP.CONFIG.UI.White
+    buttonText.TextStrokeColor3 = _MP.CONFIG.UI.Orange
     buttonText.TextStrokeTransparency = 0.82
     buttonText.TextSize = 13
     buttonText.Font = Enum.Font.GothamBold
@@ -467,42 +469,42 @@ local function createButton(parent, text, keyCode)
         keySlot.Size = UDim2.fromOffset(42, 26)
         keySlot.AnchorPoint = Vector2.new(1, 0.5)
         keySlot.Position = UDim2.new(1, -7, 0.5, 0)
-        keySlot.BackgroundColor3 = CONFIG.UI.Darker
+        keySlot.BackgroundColor3 = _MP.CONFIG.UI.Darker
         keySlot.BackgroundTransparency = 0.12
-        keySlot.Text = getKeyDisplay(keyCode)
-        keySlot.TextColor3 = CONFIG.UI.White
+        keySlot.Text = _MP.getKeyDisplay(keyCode)
+        keySlot.TextColor3 = _MP.CONFIG.UI.White
         keySlot.TextSize = 10
         keySlot.Font = Enum.Font.GothamBold
         keySlot.TextXAlignment = Enum.TextXAlignment.Center
         keySlot.TextYAlignment = Enum.TextYAlignment.Center
         keySlot.ZIndex = 1003
         keySlot.Parent = button
-        addCorner(keySlot, 6)
-        addStroke(keySlot, Color3.fromRGB(255, 255, 255), 0.55, 1)
+        _MP.addCorner(keySlot, 6)
+        _MP.addStroke(keySlot, Color3.fromRGB(255, 255, 255), 0.55, 1)
     end
-    addConnection(button.MouseEnter:Connect(function()
+    _MP.addConnection(button.MouseEnter:Connect(function()
         if not button.Parent then
             return
         end
-        TweenService:Create(
+        _MP.TweenService:Create(
             button,
             TweenInfo.new(0.12),
-            {BackgroundColor3 = button:GetAttribute("Active") and CONFIG.UI.OrangeHover or CONFIG.UI.ButtonHover}
+            {BackgroundColor3 = button:GetAttribute("Active") and _MP.CONFIG.UI.OrangeHover or _MP.CONFIG.UI.ButtonHover}
         ):Play()
     end))
-    addConnection(button.MouseLeave:Connect(function()
+    _MP.addConnection(button.MouseLeave:Connect(function()
         if not button.Parent then
             return
         end
-        TweenService:Create(
+        _MP.TweenService:Create(
             button,
             TweenInfo.new(0.12),
-            {BackgroundColor3 = button:GetAttribute("Active") and CONFIG.UI.Orange or CONFIG.UI.Button}
+            {BackgroundColor3 = button:GetAttribute("Active") and _MP.CONFIG.UI.Orange or _MP.CONFIG.UI.Button}
         ):Play()
     end))
     return button, buttonText
 end
-local function setButtonState(button, enabled, customLabel)
+_MP.setButtonState = function(button, enabled, customLabel)
     if not button or not button.Parent then
         return
     end
@@ -511,89 +513,89 @@ local function setButtonState(button, enabled, customLabel)
     if label then
         label.Text = customLabel
     end
-    TweenService:Create(
+    _MP.TweenService:Create(
         button,
         TweenInfo.new(0.12),
-        {BackgroundColor3 = enabled and CONFIG.UI.Orange or CONFIG.UI.Button}
+        {BackgroundColor3 = enabled and _MP.CONFIG.UI.Orange or _MP.CONFIG.UI.Button}
     ):Play()
 end
-local function createMainButton(text, keyCode)
-    local button = createButton(mainFrame, text, keyCode)
-    button.Position = UDim2.fromOffset(12, 108 + ((buttonIndex - 1) * 46))
+_MP.createMainButton = function(text, keyCode)
+    local button = _MP.createButton(_MP.mainFrame, text, keyCode)
+    button.Position = UDim2.fromOffset(12, 108 + ((_MP.buttonIndex - 1) * 46))
     return button
 end
-local infiniteJumpButton = createMainButton("Inf. Jump: OFF", CONFIG.FeatureKeys.InfiniteJump)
-local flyButton = createMainButton("Flying: OFF", CONFIG.FeatureKeys.Fly)
-local aimbotButton = createMainButton("Aimbot: OFF", CONFIG.FeatureKeys.Aimbot)
-local noclipButton = createMainButton("Noclip: OFF", CONFIG.FeatureKeys.Noclip)
-local bhopButton = createMainButton("Bhop: OFF", CONFIG.FeatureKeys.Bhop)
-local highlightButton = createMainButton("Highlight: ON", CONFIG.FeatureKeys.Highlight)
-local playerTPButton = createMainButton("Player TP", CONFIG.FeatureKeys.PlayerTP)
-local localPlayerButton = createMainButton("LocalPlayer", CONFIG.FeatureKeys.LocalPlayer)
-local aimLabButton = createMainButton("Aim Lab Settings", CONFIG.FeatureKeys.AimbotSettings)
-local noteLabel = Instance.new("TextLabel")
-noteLabel.Name = "Note"
-noteLabel.Size = UDim2.new(1, -24, 0, 50)
-noteLabel.Position = UDim2.new(0, 12, 1, -58)
-noteLabel.BackgroundTransparency = 1
-noteLabel.Text = "C = next target\nF1 = show / hide panel"
-noteLabel.TextColor3 = CONFIG.UI.Gray
-noteLabel.TextSize = 11
-noteLabel.Font = Enum.Font.Gotham
-noteLabel.TextXAlignment = Enum.TextXAlignment.Left
-noteLabel.TextYAlignment = Enum.TextYAlignment.Bottom
-noteLabel.ZIndex = 1001
-noteLabel.Parent = mainFrame
-local localFrame = Instance.new("Frame")
-localFrame.Name = "LocalPlayerPanel"
-localFrame.Size = UDim2.fromOffset(CONFIG.UI.LocalSize.X, CONFIG.UI.LocalSize.Y)
-localFrame.Position = CONFIG.UI.LocalPosition
-localFrame.BackgroundColor3 = CONFIG.UI.Panel
-localFrame.BorderSizePixel = 0
-localFrame.Visible = false
-localFrame.ZIndex = 900
-localFrame.Parent = gui
-addCorner(localFrame, CONFIG.UI.CornerRadius)
-applySciFiSurface(localFrame)
-local localTitle = Instance.new("TextLabel")
-localTitle.Name = "LocalTitle"
-localTitle.Size = UDim2.new(1, -20, 0, 34)
-localTitle.Position = UDim2.fromOffset(10, 8)
-localTitle.BackgroundTransparency = 1
-localTitle.Text = "LOCAL PLAYER"
-localTitle.TextColor3 = Color3.fromRGB(217, 95, 2)
-localTitle.TextSize = 18
-localTitle.Font = Enum.Font.GothamBold
-localTitle.TextXAlignment = Enum.TextXAlignment.Left
-localTitle.ZIndex = 901
-localTitle.Parent = localFrame
-local localScroll = Instance.new("ScrollingFrame")
-localScroll.Name = "Scroll"
-localScroll.Size = UDim2.new(1, -16, 1, -52)
-localScroll.Position = UDim2.fromOffset(8, 44)
-localScroll.BackgroundTransparency = 1
-localScroll.BorderSizePixel = 0
-localScroll.ScrollBarThickness = 5
-localScroll.CanvasSize = UDim2.fromOffset(0, 0)
-localScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
-localScroll.ZIndex = 901
-localScroll.Parent = localFrame
-local localLayout = Instance.new("UIListLayout")
-localLayout.Padding = UDim.new(0, 8)
-localLayout.SortOrder = Enum.SortOrder.LayoutOrder
-localLayout.Parent = localScroll
-addPadding(localScroll, 4, 4, 4, 8)
-local localButtonCount = 0
-local function createLocalButton(text, keyCode)
-    localButtonCount += 1
-    local button = createButton(localScroll, text, keyCode)
+_MP.infiniteJumpButton = _MP.createMainButton("Inf. Jump: OFF", _MP.CONFIG.FeatureKeys.InfiniteJump)
+_MP.flyButton = _MP.createMainButton("Flying: OFF", _MP.CONFIG.FeatureKeys.Fly)
+_MP.aimbotButton = _MP.createMainButton("Aimbot: OFF", _MP.CONFIG.FeatureKeys.Aimbot)
+_MP.noclipButton = _MP.createMainButton("Noclip: OFF", _MP.CONFIG.FeatureKeys.Noclip)
+_MP.bhopButton = _MP.createMainButton("Bhop: OFF", _MP.CONFIG.FeatureKeys.Bhop)
+_MP.highlightButton = _MP.createMainButton("Highlight: ON", _MP.CONFIG.FeatureKeys.Highlight)
+_MP.playerTPButton = _MP.createMainButton("Player TP", _MP.CONFIG.FeatureKeys.PlayerTP)
+_MP.localPlayerButton = _MP.createMainButton("LocalPlayer", _MP.CONFIG.FeatureKeys.LocalPlayer)
+_MP.aimLabButton = _MP.createMainButton("Aim Lab Settings", _MP.CONFIG.FeatureKeys.AimbotSettings)
+_MP.noteLabel = Instance.new("TextLabel")
+_MP.noteLabel.Name = "Note"
+_MP.noteLabel.Size = UDim2.new(1, -24, 0, 50)
+_MP.noteLabel.Position = UDim2.new(0, 12, 1, -58)
+_MP.noteLabel.BackgroundTransparency = 1
+_MP.noteLabel.Text = "C = next target\nF1 = show / hide panel"
+_MP.noteLabel.TextColor3 = _MP.CONFIG.UI.Gray
+_MP.noteLabel.TextSize = 11
+_MP.noteLabel.Font = Enum.Font.Gotham
+_MP.noteLabel.TextXAlignment = Enum.TextXAlignment.Left
+_MP.noteLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+_MP.noteLabel.ZIndex = 1001
+_MP.noteLabel.Parent = _MP.mainFrame
+_MP.localFrame = Instance.new("Frame")
+_MP.localFrame.Name = "LocalPlayerPanel"
+_MP.localFrame.Size = UDim2.fromOffset(_MP.CONFIG.UI.LocalSize.X, _MP.CONFIG.UI.LocalSize.Y)
+_MP.localFrame.Position = _MP.CONFIG.UI.LocalPosition
+_MP.localFrame.BackgroundColor3 = _MP.CONFIG.UI.Panel
+_MP.localFrame.BorderSizePixel = 0
+_MP.localFrame.Visible = false
+_MP.localFrame.ZIndex = 900
+_MP.localFrame.Parent = _MP.gui
+_MP.addCorner(_MP.localFrame, _MP.CONFIG.UI.CornerRadius)
+_MP.applySciFiSurface(_MP.localFrame)
+_MP.localTitle = Instance.new("TextLabel")
+_MP.localTitle.Name = "LocalTitle"
+_MP.localTitle.Size = UDim2.new(1, -20, 0, 34)
+_MP.localTitle.Position = UDim2.fromOffset(10, 8)
+_MP.localTitle.BackgroundTransparency = 1
+_MP.localTitle.Text = "LOCAL PLAYER"
+_MP.localTitle.TextColor3 = Color3.fromRGB(217, 95, 2)
+_MP.localTitle.TextSize = 18
+_MP.localTitle.Font = Enum.Font.GothamBold
+_MP.localTitle.TextXAlignment = Enum.TextXAlignment.Left
+_MP.localTitle.ZIndex = 901
+_MP.localTitle.Parent = _MP.localFrame
+_MP.localScroll = Instance.new("ScrollingFrame")
+_MP.localScroll.Name = "Scroll"
+_MP.localScroll.Size = UDim2.new(1, -16, 1, -52)
+_MP.localScroll.Position = UDim2.fromOffset(8, 44)
+_MP.localScroll.BackgroundTransparency = 1
+_MP.localScroll.BorderSizePixel = 0
+_MP.localScroll.ScrollBarThickness = 5
+_MP.localScroll.CanvasSize = UDim2.fromOffset(0, 0)
+_MP.localScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+_MP.localScroll.ZIndex = 901
+_MP.localScroll.Parent = _MP.localFrame
+_MP.localLayout = Instance.new("UIListLayout")
+_MP.localLayout.Padding = UDim.new(0, 8)
+_MP.localLayout.SortOrder = Enum.SortOrder.LayoutOrder
+_MP.localLayout.Parent = _MP.localScroll
+_MP.addPadding(_MP.localScroll, 4, 4, 4, 8)
+_MP.localButtonCount = 0
+_MP.createLocalButton = function(text, keyCode)
+    _MP.localButtonCount += 1
+    local button = _MP.createButton(_MP.localScroll, text, keyCode)
     button.Size = UDim2.new(1, -8, 0, 40)
-    button.LayoutOrder = localButtonCount
+    button.LayoutOrder = _MP.localButtonCount
     button.ZIndex = 902
     return button
 end
-local function createSectionHeader(text)
-    localButtonCount += 1
+_MP.createSectionHeader = function(text)
+    _MP.localButtonCount += 1
     local header = Instance.new("TextLabel")
     header.Size = UDim2.new(1, -8, 0, 22)
     header.BackgroundTransparency = 1
@@ -602,28 +604,28 @@ local function createSectionHeader(text)
     header.TextSize = 12
     header.Font = Enum.Font.GothamBold
     header.TextXAlignment = Enum.TextXAlignment.Left
-    header.LayoutOrder = localButtonCount
+    header.LayoutOrder = _MP.localButtonCount
     header.ZIndex = 902
-    header.Parent = localScroll
+    header.Parent = _MP.localScroll
     return header
 end
-local function createNumberBox(placeholder, initialValue)
-    localButtonCount += 1
+_MP.createNumberBox = function(placeholder, initialValue)
+    _MP.localButtonCount += 1
     local container = Instance.new("Frame")
     container.Name = string.gsub(placeholder, "%s+", "") .. "Control"
     container.Size = UDim2.new(1, -8, 0, 56)
     container.BackgroundTransparency = 1
     container.BorderSizePixel = 0
-    container.LayoutOrder = localButtonCount
+    container.LayoutOrder = _MP.localButtonCount
     container.ZIndex = 902
-    container.Parent = localScroll
+    container.Parent = _MP.localScroll
     local fieldLabel = Instance.new("TextLabel")
     fieldLabel.Name = "FieldLabel"
     fieldLabel.Size = UDim2.new(1, -8, 0, 14)
     fieldLabel.Position = UDim2.fromOffset(2, 0)
     fieldLabel.BackgroundTransparency = 1
     fieldLabel.Text = string.upper(placeholder)
-    fieldLabel.TextColor3 = CONFIG.UI.Orange
+    fieldLabel.TextColor3 = _MP.CONFIG.UI.Orange
     fieldLabel.TextSize = 10
     fieldLabel.Font = Enum.Font.GothamBold
     fieldLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -633,10 +635,10 @@ local function createNumberBox(placeholder, initialValue)
     box.Name = string.gsub(placeholder, "%s+", "") .. "Input"
     box.Size = UDim2.new(1, -8, 0, 36)
     box.Position = UDim2.fromOffset(0, 16)
-    box.BackgroundColor3 = CONFIG.UI.Darker
-    box.TextColor3 = CONFIG.UI.White
+    box.BackgroundColor3 = _MP.CONFIG.UI.Darker
+    box.TextColor3 = _MP.CONFIG.UI.White
     box.PlaceholderText = "Enter number"
-    box.PlaceholderColor3 = CONFIG.UI.Gray
+    box.PlaceholderColor3 = _MP.CONFIG.UI.Gray
     box.Text = tostring(initialValue)
     box.TextSize = 13
     box.Font = Enum.Font.Gotham
@@ -644,367 +646,367 @@ local function createNumberBox(placeholder, initialValue)
     box.TextXAlignment = Enum.TextXAlignment.Left
     box.ZIndex = 903
     box.Parent = container
-    addCorner(box, 7)
-    addStroke(box, Color3.fromRGB(255, 255, 255), 0.58, 1)
-    addPadding(box, 10, 10, 0, 0)
+    _MP.addCorner(box, 7)
+    _MP.addStroke(box, Color3.fromRGB(255, 255, 255), 0.58, 1)
+    _MP.addPadding(box, 10, 10, 0, 0)
     return box
 end
-local walkSpeedToggle = createLocalButton("WalkSpeed: OFF", nil)
-local walkSpeedInput = createNumberBox("WalkSpeed", state.WalkSpeed)
-local jumpPowerToggle = createLocalButton("JumpPower: OFF", nil)
-local jumpPowerInput = createNumberBox("JumpPower", state.JumpPower)
-local separatorSlot = Instance.new("Frame")
-separatorSlot.Name = "Separator"
-separatorSlot.Size = UDim2.new(1, -8, 0, 14)
-separatorSlot.BackgroundTransparency = 1
-separatorSlot.LayoutOrder = localButtonCount + 1
-separatorSlot.ZIndex = 902
-separatorSlot.Parent = localScroll
-local separator = Instance.new("Frame")
-separator.Size = UDim2.new(1, 0, 0, 1)
-separator.AnchorPoint = Vector2.new(0, 0.5)
-separator.Position = UDim2.fromScale(0, 0.5)
-separator.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-separator.BackgroundTransparency = 0.68
-separator.BorderSizePixel = 0
-separator.ZIndex = 903
-separator.Parent = separatorSlot
-localButtonCount += 1
-local flySpeedInput = createNumberBox("FlySpeed", state.FlySpeed)
-local antiAFKButton = createLocalButton("AFK Alert: OFF", CONFIG.FeatureKeys.AntiAFK)
-local clickTPButton = createLocalButton("Click TP: OFF", CONFIG.FeatureKeys.ClickTP)
-local fullBrightButton = createLocalButton("FullBright: OFF", CONFIG.FeatureKeys.FullBright)
-local performanceHeader = Instance.new("TextLabel")
-performanceHeader.Name = "PerformanceHeader"
-performanceHeader.Size = UDim2.new(1, -8, 0, 22)
-performanceHeader.BackgroundTransparency = 1
-performanceHeader.Text = "PERFORMANCE"
-performanceHeader.TextColor3 = CONFIG.UI.White
-performanceHeader.TextSize = 12
-performanceHeader.Font = Enum.Font.GothamBold
-performanceHeader.TextXAlignment = Enum.TextXAlignment.Left
-localButtonCount += 1
-performanceHeader.LayoutOrder = localButtonCount
-performanceHeader.ZIndex = 902
-performanceHeader.Parent = localScroll
-local performanceFrame = Instance.new("Frame")
-performanceFrame.Name = "Performance"
-performanceFrame.Size = UDim2.new(1, -8, 0, 42)
-performanceFrame.BackgroundColor3 = CONFIG.UI.Darker
-performanceFrame.BorderSizePixel = 0
-localButtonCount += 1
-performanceFrame.LayoutOrder = localButtonCount
-performanceFrame.ZIndex = 902
-performanceFrame.Parent = localScroll
-addCorner(performanceFrame, 7)
-addStroke(performanceFrame, Color3.fromRGB(255, 255, 255), 0.68, 1)
-local fpsLabel = Instance.new("TextLabel")
-fpsLabel.Name = "FPS"
-fpsLabel.Size = UDim2.new(0.5, -4, 1, 0)
-fpsLabel.Position = UDim2.fromOffset(8, 0)
-fpsLabel.BackgroundTransparency = 1
-fpsLabel.Text = "FPS: --"
-fpsLabel.TextColor3 = CONFIG.UI.Green
-fpsLabel.TextSize = 12
-fpsLabel.Font = Enum.Font.GothamBold
-fpsLabel.TextXAlignment = Enum.TextXAlignment.Left
-fpsLabel.ZIndex = 903
-fpsLabel.Parent = performanceFrame
-local pingLabel = Instance.new("TextLabel")
-pingLabel.Name = "Ping"
-pingLabel.Size = UDim2.new(0.5, -8, 1, 0)
-pingLabel.Position = UDim2.new(0.5, 0, 0, 0)
-pingLabel.BackgroundTransparency = 1
-pingLabel.Text = "PING: --"
-pingLabel.TextColor3 = CONFIG.UI.Yellow
-pingLabel.TextSize = 12
-pingLabel.Font = Enum.Font.GothamBold
-pingLabel.TextXAlignment = Enum.TextXAlignment.Right
-pingLabel.ZIndex = 903
-pingLabel.Parent = performanceFrame
-local PANEL_EMOTES = {
+_MP.walkSpeedToggle = _MP.createLocalButton("WalkSpeed: OFF", nil)
+_MP.walkSpeedInput = _MP.createNumberBox("WalkSpeed", _MP.state.WalkSpeed)
+_MP.jumpPowerToggle = _MP.createLocalButton("JumpPower: OFF", nil)
+_MP.jumpPowerInput = _MP.createNumberBox("JumpPower", _MP.state.JumpPower)
+_MP.separatorSlot = Instance.new("Frame")
+_MP.separatorSlot.Name = "Separator"
+_MP.separatorSlot.Size = UDim2.new(1, -8, 0, 14)
+_MP.separatorSlot.BackgroundTransparency = 1
+_MP.separatorSlot.LayoutOrder = _MP.localButtonCount + 1
+_MP.separatorSlot.ZIndex = 902
+_MP.separatorSlot.Parent = _MP.localScroll
+_MP.separator = Instance.new("Frame")
+_MP.separator.Size = UDim2.new(1, 0, 0, 1)
+_MP.separator.AnchorPoint = Vector2.new(0, 0.5)
+_MP.separator.Position = UDim2.fromScale(0, 0.5)
+_MP.separator.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+_MP.separator.BackgroundTransparency = 0.68
+_MP.separator.BorderSizePixel = 0
+_MP.separator.ZIndex = 903
+_MP.separator.Parent = _MP.separatorSlot
+_MP.localButtonCount += 1
+_MP.flySpeedInput = _MP.createNumberBox("FlySpeed", _MP.state.FlySpeed)
+_MP.antiAFKButton = _MP.createLocalButton("AFK Alert: OFF", _MP.CONFIG.FeatureKeys.AntiAFK)
+_MP.clickTPButton = _MP.createLocalButton("Click TP: OFF", _MP.CONFIG.FeatureKeys.ClickTP)
+_MP.fullBrightButton = _MP.createLocalButton("FullBright: OFF", _MP.CONFIG.FeatureKeys.FullBright)
+_MP.performanceHeader = Instance.new("TextLabel")
+_MP.performanceHeader.Name = "PerformanceHeader"
+_MP.performanceHeader.Size = UDim2.new(1, -8, 0, 22)
+_MP.performanceHeader.BackgroundTransparency = 1
+_MP.performanceHeader.Text = "PERFORMANCE"
+_MP.performanceHeader.TextColor3 = _MP.CONFIG.UI.White
+_MP.performanceHeader.TextSize = 12
+_MP.performanceHeader.Font = Enum.Font.GothamBold
+_MP.performanceHeader.TextXAlignment = Enum.TextXAlignment.Left
+_MP.localButtonCount += 1
+_MP.performanceHeader.LayoutOrder = _MP.localButtonCount
+_MP.performanceHeader.ZIndex = 902
+_MP.performanceHeader.Parent = _MP.localScroll
+_MP.performanceFrame = Instance.new("Frame")
+_MP.performanceFrame.Name = "Performance"
+_MP.performanceFrame.Size = UDim2.new(1, -8, 0, 42)
+_MP.performanceFrame.BackgroundColor3 = _MP.CONFIG.UI.Darker
+_MP.performanceFrame.BorderSizePixel = 0
+_MP.localButtonCount += 1
+_MP.performanceFrame.LayoutOrder = _MP.localButtonCount
+_MP.performanceFrame.ZIndex = 902
+_MP.performanceFrame.Parent = _MP.localScroll
+_MP.addCorner(_MP.performanceFrame, 7)
+_MP.addStroke(_MP.performanceFrame, Color3.fromRGB(255, 255, 255), 0.68, 1)
+_MP.fpsLabel = Instance.new("TextLabel")
+_MP.fpsLabel.Name = "FPS"
+_MP.fpsLabel.Size = UDim2.new(0.5, -4, 1, 0)
+_MP.fpsLabel.Position = UDim2.fromOffset(8, 0)
+_MP.fpsLabel.BackgroundTransparency = 1
+_MP.fpsLabel.Text = "FPS: --"
+_MP.fpsLabel.TextColor3 = _MP.CONFIG.UI.Green
+_MP.fpsLabel.TextSize = 12
+_MP.fpsLabel.Font = Enum.Font.GothamBold
+_MP.fpsLabel.TextXAlignment = Enum.TextXAlignment.Left
+_MP.fpsLabel.ZIndex = 903
+_MP.fpsLabel.Parent = _MP.performanceFrame
+_MP.pingLabel = Instance.new("TextLabel")
+_MP.pingLabel.Name = "Ping"
+_MP.pingLabel.Size = UDim2.new(0.5, -8, 1, 0)
+_MP.pingLabel.Position = UDim2.new(0.5, 0, 0, 0)
+_MP.pingLabel.BackgroundTransparency = 1
+_MP.pingLabel.Text = "PING: --"
+_MP.pingLabel.TextColor3 = _MP.CONFIG.UI.Yellow
+_MP.pingLabel.TextSize = 12
+_MP.pingLabel.Font = Enum.Font.GothamBold
+_MP.pingLabel.TextXAlignment = Enum.TextXAlignment.Right
+_MP.pingLabel.ZIndex = 903
+_MP.pingLabel.Parent = _MP.performanceFrame
+_MP.PANEL_EMOTES = {
     {Key = "Panel_TakeTheL", Label = "Elka / Take The L", Id = 105367539610328},
     {Key = "Panel_ChillFloat", Label = "Siedzenie w powietrzu", Id = 134795656394655},
     {Key = "Panel_MM2FakeDead", Label = "MM2 Fake Dead", Id = 83548980186247},
 }
-local activeEmoteTrack = nil
-local activeEmoteAnimation = nil
-local registerPanelEmotes
-local playPanelEmote
-local emoteHeader = createSectionHeader("ANIMATIONS / EMOTES")
-emoteHeader.LayoutOrder = localButtonCount
-for _, emote in ipairs(PANEL_EMOTES) do
+_MP.activeEmoteTrack = nil
+_MP.activeEmoteAnimation = nil
+_MP.registerPanelEmotes
+_MP.playPanelEmote
+_MP.emoteHeader = _MP.createSectionHeader("ANIMATIONS / EMOTES")
+_MP.emoteHeader.LayoutOrder = _MP.localButtonCount
+for _, emote in ipairs(_MP.PANEL_EMOTES) do
     local selectedEmote = emote
-    local button = createLocalButton(selectedEmote.Label, nil)
-    addConnection(button.MouseButton1Click:Connect(function()
-        safeCall("emote button " .. selectedEmote.Label, playPanelEmote, selectedEmote)
+    local button = _MP.createLocalButton(selectedEmote.Label, nil)
+    _MP.addConnection(button.MouseButton1Click:Connect(function()
+        _MP.safeCall("emote button " .. selectedEmote.Label, _MP.playPanelEmote, selectedEmote)
     end))
 end
-local function updateLocalCanvas()
-    local contentHeight = localLayout.AbsoluteContentSize.Y + 16
-    localScroll.CanvasSize = UDim2.fromOffset(0, contentHeight)
+_MP.updateLocalCanvas = function()
+    local contentHeight = _MP.localLayout.AbsoluteContentSize.Y + 16
+    _MP.localScroll.CanvasSize = UDim2.fromOffset(0, contentHeight)
 end
-addConnection(localLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateLocalCanvas))
-updateLocalCanvas()
-local TELEPORT_COOLDOWN = 0.1
-local lastTeleportAt = -math.huge
-local function consumeTeleportCooldown()
+_MP.addConnection(_MP.localLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(_MP.updateLocalCanvas))
+_MP.updateLocalCanvas()
+_MP.TELEPORT_COOLDOWN = 0.1
+_MP.lastTeleportAt = -math.huge
+_MP.consumeTeleportCooldown = function()
     local now = os.clock()
-    if now - lastTeleportAt < TELEPORT_COOLDOWN then
+    if now - _MP.lastTeleportAt < _MP.TELEPORT_COOLDOWN then
         return false
     end
-    lastTeleportAt = now
+    _MP.lastTeleportAt = now
     return true
 end
-local playerTPFrame = Instance.new("Frame")
-playerTPFrame.Name = "PlayerTPPanel"
-playerTPFrame.Size = UDim2.fromOffset(CONFIG.UI.PlayerTPSize.X, CONFIG.UI.PlayerTPSize.Y)
-playerTPFrame.Position = CONFIG.UI.PlayerTPPosition
-playerTPFrame.BackgroundColor3 = CONFIG.UI.Panel
-playerTPFrame.BorderSizePixel = 0
-playerTPFrame.Visible = false
-playerTPFrame.ZIndex = 850
-playerTPFrame.Parent = gui
-addCorner(playerTPFrame, CONFIG.UI.CornerRadius)
-applySciFiSurface(playerTPFrame)
-local playerTPTitle = Instance.new("TextLabel")
-playerTPTitle.Name = "Title"
-playerTPTitle.Size = UDim2.new(1, -20, 0, 34)
-playerTPTitle.Position = UDim2.fromOffset(10, 8)
-playerTPTitle.BackgroundTransparency = 1
-playerTPTitle.Text = "PLAYER TP"
-playerTPTitle.TextColor3 = Color3.fromRGB(217, 95, 2)
-playerTPTitle.TextSize = 18
-playerTPTitle.Font = Enum.Font.GothamBold
-playerTPTitle.TextXAlignment = Enum.TextXAlignment.Left
-playerTPTitle.ZIndex = 851
-playerTPTitle.Parent = playerTPFrame
-local playerTPScroll = Instance.new("ScrollingFrame")
-playerTPScroll.Name = "Scroll"
-playerTPScroll.Size = UDim2.new(1, -16, 1, -50)
-playerTPScroll.Position = UDim2.fromOffset(8, 44)
-playerTPScroll.BackgroundTransparency = 1
-playerTPScroll.BorderSizePixel = 0
-playerTPScroll.ScrollBarThickness = 5
-playerTPScroll.CanvasSize = UDim2.fromOffset(0, 0)
-playerTPScroll.ZIndex = 851
-playerTPScroll.Parent = playerTPFrame
-local playerTPLayout = Instance.new("UIListLayout")
-playerTPLayout.Padding = UDim.new(0, 6)
-playerTPLayout.SortOrder = Enum.SortOrder.LayoutOrder
-playerTPLayout.Parent = playerTPScroll
-addPadding(playerTPScroll, 4, 4, 4, 8)
-local aimLabFrame = Instance.new("Frame")
-aimLabFrame.Name = "AimLabPanel"
-aimLabFrame.Size = UDim2.fromOffset(292, 455)
-aimLabFrame.Position = UDim2.fromOffset(610, 120)
-aimLabFrame.BackgroundColor3 = CONFIG.UI.Panel
-aimLabFrame.BorderSizePixel = 0
-aimLabFrame.Visible = false
-aimLabFrame.ZIndex = 870
-aimLabFrame.Parent = gui
-addCorner(aimLabFrame, CONFIG.UI.CornerRadius)
-applySciFiSurface(aimLabFrame)
+_MP.playerTPFrame = Instance.new("Frame")
+_MP.playerTPFrame.Name = "PlayerTPPanel"
+_MP.playerTPFrame.Size = UDim2.fromOffset(_MP.CONFIG.UI.PlayerTPSize.X, _MP.CONFIG.UI.PlayerTPSize.Y)
+_MP.playerTPFrame.Position = _MP.CONFIG.UI.PlayerTPPosition
+_MP.playerTPFrame.BackgroundColor3 = _MP.CONFIG.UI.Panel
+_MP.playerTPFrame.BorderSizePixel = 0
+_MP.playerTPFrame.Visible = false
+_MP.playerTPFrame.ZIndex = 850
+_MP.playerTPFrame.Parent = _MP.gui
+_MP.addCorner(_MP.playerTPFrame, _MP.CONFIG.UI.CornerRadius)
+_MP.applySciFiSurface(_MP.playerTPFrame)
+_MP.playerTPTitle = Instance.new("TextLabel")
+_MP.playerTPTitle.Name = "Title"
+_MP.playerTPTitle.Size = UDim2.new(1, -20, 0, 34)
+_MP.playerTPTitle.Position = UDim2.fromOffset(10, 8)
+_MP.playerTPTitle.BackgroundTransparency = 1
+_MP.playerTPTitle.Text = "PLAYER TP"
+_MP.playerTPTitle.TextColor3 = Color3.fromRGB(217, 95, 2)
+_MP.playerTPTitle.TextSize = 18
+_MP.playerTPTitle.Font = Enum.Font.GothamBold
+_MP.playerTPTitle.TextXAlignment = Enum.TextXAlignment.Left
+_MP.playerTPTitle.ZIndex = 851
+_MP.playerTPTitle.Parent = _MP.playerTPFrame
+_MP.playerTPScroll = Instance.new("ScrollingFrame")
+_MP.playerTPScroll.Name = "Scroll"
+_MP.playerTPScroll.Size = UDim2.new(1, -16, 1, -50)
+_MP.playerTPScroll.Position = UDim2.fromOffset(8, 44)
+_MP.playerTPScroll.BackgroundTransparency = 1
+_MP.playerTPScroll.BorderSizePixel = 0
+_MP.playerTPScroll.ScrollBarThickness = 5
+_MP.playerTPScroll.CanvasSize = UDim2.fromOffset(0, 0)
+_MP.playerTPScroll.ZIndex = 851
+_MP.playerTPScroll.Parent = _MP.playerTPFrame
+_MP.playerTPLayout = Instance.new("UIListLayout")
+_MP.playerTPLayout.Padding = UDim.new(0, 6)
+_MP.playerTPLayout.SortOrder = Enum.SortOrder.LayoutOrder
+_MP.playerTPLayout.Parent = _MP.playerTPScroll
+_MP.addPadding(_MP.playerTPScroll, 4, 4, 4, 8)
+_MP.aimLabFrame = Instance.new("Frame")
+_MP.aimLabFrame.Name = "AimLabPanel"
+_MP.aimLabFrame.Size = UDim2.fromOffset(292, 455)
+_MP.aimLabFrame.Position = UDim2.fromOffset(610, 120)
+_MP.aimLabFrame.BackgroundColor3 = _MP.CONFIG.UI.Panel
+_MP.aimLabFrame.BorderSizePixel = 0
+_MP.aimLabFrame.Visible = false
+_MP.aimLabFrame.ZIndex = 870
+_MP.aimLabFrame.Parent = _MP.gui
+_MP.addCorner(_MP.aimLabFrame, _MP.CONFIG.UI.CornerRadius)
+_MP.applySciFiSurface(_MP.aimLabFrame)
 
-local aimLabTitle = Instance.new("TextLabel")
-aimLabTitle.Name = "Title"
-aimLabTitle.Size = UDim2.new(1, -54, 0, 34)
-aimLabTitle.Position = UDim2.fromOffset(12, 8)
-aimLabTitle.BackgroundTransparency = 1
-aimLabTitle.Text = "AIM LAB // STUDIO"
-aimLabTitle.TextColor3 = CONFIG.UI.Orange
-aimLabTitle.TextSize = 18
-aimLabTitle.Font = Enum.Font.GothamBold
-aimLabTitle.TextXAlignment = Enum.TextXAlignment.Left
-aimLabTitle.ZIndex = 1001
-aimLabTitle.Parent = aimLabFrame
+_MP.aimLabTitle = Instance.new("TextLabel")
+_MP.aimLabTitle.Name = "Title"
+_MP.aimLabTitle.Size = UDim2.new(1, -54, 0, 34)
+_MP.aimLabTitle.Position = UDim2.fromOffset(12, 8)
+_MP.aimLabTitle.BackgroundTransparency = 1
+_MP.aimLabTitle.Text = "AIM LAB // STUDIO"
+_MP.aimLabTitle.TextColor3 = _MP.CONFIG.UI.Orange
+_MP.aimLabTitle.TextSize = 18
+_MP.aimLabTitle.Font = Enum.Font.GothamBold
+_MP.aimLabTitle.TextXAlignment = Enum.TextXAlignment.Left
+_MP.aimLabTitle.ZIndex = 1001
+_MP.aimLabTitle.Parent = _MP.aimLabFrame
 
-local aimLabCloseButton = Instance.new("TextButton")
-aimLabCloseButton.Name = "Close"
-aimLabCloseButton.Size = UDim2.fromOffset(30, 30)
-aimLabCloseButton.Position = UDim2.new(1, -40, 0, 8)
-aimLabCloseButton.BackgroundColor3 = CONFIG.UI.Button
-aimLabCloseButton.BorderSizePixel = 0
-aimLabCloseButton.Text = "X"
-aimLabCloseButton.TextColor3 = CONFIG.UI.White
-aimLabCloseButton.TextSize = 14
-aimLabCloseButton.Font = Enum.Font.GothamBold
-aimLabCloseButton.ZIndex = 1002
-aimLabCloseButton.Parent = aimLabFrame
-addCorner(aimLabCloseButton, 7)
-addStroke(aimLabCloseButton, Color3.new(1, 1, 1), 0.55, 1)
+_MP.aimLabCloseButton = Instance.new("TextButton")
+_MP.aimLabCloseButton.Name = "Close"
+_MP.aimLabCloseButton.Size = UDim2.fromOffset(30, 30)
+_MP.aimLabCloseButton.Position = UDim2.new(1, -40, 0, 8)
+_MP.aimLabCloseButton.BackgroundColor3 = _MP.CONFIG.UI.Button
+_MP.aimLabCloseButton.BorderSizePixel = 0
+_MP.aimLabCloseButton.Text = "X"
+_MP.aimLabCloseButton.TextColor3 = _MP.CONFIG.UI.White
+_MP.aimLabCloseButton.TextSize = 14
+_MP.aimLabCloseButton.Font = Enum.Font.GothamBold
+_MP.aimLabCloseButton.ZIndex = 1002
+_MP.aimLabCloseButton.Parent = _MP.aimLabFrame
+_MP.addCorner(_MP.aimLabCloseButton, 7)
+_MP.addStroke(_MP.aimLabCloseButton, Color3.new(1, 1, 1), 0.55, 1)
 
-local aimLabStatus = Instance.new("TextLabel")
-aimLabStatus.Name = "ModeStatus"
-aimLabStatus.Size = UDim2.new(1, -24, 0, 26)
-aimLabStatus.Position = UDim2.fromOffset(12, 48)
-aimLabStatus.BackgroundColor3 = CONFIG.UI.Darker
-aimLabStatus.BorderSizePixel = 0
-aimLabStatus.Text = "STUDIO MODE • READY"
-aimLabStatus.TextColor3 = CONFIG.UI.Green
-aimLabStatus.TextSize = 11
-aimLabStatus.Font = Enum.Font.GothamBold
-aimLabStatus.ZIndex = 1001
-aimLabStatus.Parent = aimLabFrame
-addCorner(aimLabStatus, 6)
-addStroke(aimLabStatus, Color3.new(1, 1, 1), 0.8, 1)
+_MP.aimLabStatus = Instance.new("TextLabel")
+_MP.aimLabStatus.Name = "ModeStatus"
+_MP.aimLabStatus.Size = UDim2.new(1, -24, 0, 26)
+_MP.aimLabStatus.Position = UDim2.fromOffset(12, 48)
+_MP.aimLabStatus.BackgroundColor3 = _MP.CONFIG.UI.Darker
+_MP.aimLabStatus.BorderSizePixel = 0
+_MP.aimLabStatus.Text = "STUDIO MODE • READY"
+_MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Green
+_MP.aimLabStatus.TextSize = 11
+_MP.aimLabStatus.Font = Enum.Font.GothamBold
+_MP.aimLabStatus.ZIndex = 1001
+_MP.aimLabStatus.Parent = _MP.aimLabFrame
+_MP.addCorner(_MP.aimLabStatus, 6)
+_MP.addStroke(_MP.aimLabStatus, Color3.new(1, 1, 1), 0.8, 1)
 
-local aimLabTarget = Instance.new("TextLabel")
-aimLabTarget.Name = "TargetInfo"
-aimLabTarget.Size = UDim2.new(1, -24, 0, 38)
-aimLabTarget.Position = UDim2.fromOffset(12, 82)
-aimLabTarget.BackgroundColor3 = CONFIG.UI.Darker
-aimLabTarget.BorderSizePixel = 0
-aimLabTarget.Text = "TARGET: NONE"
-aimLabTarget.TextColor3 = CONFIG.UI.Gray
-aimLabTarget.TextSize = 12
-aimLabTarget.Font = Enum.Font.GothamBold
-aimLabTarget.TextXAlignment = Enum.TextXAlignment.Left
-aimLabTarget.ZIndex = 1001
-aimLabTarget.Parent = aimLabFrame
-addCorner(aimLabTarget, 6)
-addPadding(aimLabTarget, 10, 8, 0, 0)
-addStroke(aimLabTarget, Color3.new(1, 1, 1), 0.82, 1)
+_MP.aimLabTarget = Instance.new("TextLabel")
+_MP.aimLabTarget.Name = "TargetInfo"
+_MP.aimLabTarget.Size = UDim2.new(1, -24, 0, 38)
+_MP.aimLabTarget.Position = UDim2.fromOffset(12, 82)
+_MP.aimLabTarget.BackgroundColor3 = _MP.CONFIG.UI.Darker
+_MP.aimLabTarget.BorderSizePixel = 0
+_MP.aimLabTarget.Text = "TARGET: NONE"
+_MP.aimLabTarget.TextColor3 = _MP.CONFIG.UI.Gray
+_MP.aimLabTarget.TextSize = 12
+_MP.aimLabTarget.Font = Enum.Font.GothamBold
+_MP.aimLabTarget.TextXAlignment = Enum.TextXAlignment.Left
+_MP.aimLabTarget.ZIndex = 1001
+_MP.aimLabTarget.Parent = _MP.aimLabFrame
+_MP.addCorner(_MP.aimLabTarget, 6)
+_MP.addPadding(_MP.aimLabTarget, 10, 8, 0, 0)
+_MP.addStroke(_MP.aimLabTarget, Color3.new(1, 1, 1), 0.82, 1)
 
-local aimLabMasterButton, aimLabMasterText = createButton(aimLabFrame, "AIM ASSIST: OFF", nil)
-aimLabMasterButton.Name = "AimAssistToggle"
-aimLabMasterButton.Position = UDim2.fromOffset(12, 130)
+_MP.aimLabMasterButton, _MP.aimLabMasterText = _MP.createButton(_MP.aimLabFrame, "AIM ASSIST: OFF", nil)
+_MP.aimLabMasterButton.Name = "AimAssistToggle"
+_MP.aimLabMasterButton.Position = UDim2.fromOffset(12, 130)
 
-local aimLabFOVButton, aimLabFOVText = createButton(aimLabFrame, "FOV FILTER: ON", nil)
-aimLabFOVButton.Name = "FOVFilterToggle"
-aimLabFOVButton.Position = UDim2.fromOffset(12, 174)
+_MP.aimLabFOVButton, _MP.aimLabFOVText = _MP.createButton(_MP.aimLabFrame, "FOV FILTER: ON", nil)
+_MP.aimLabFOVButton.Name = "FOVFilterToggle"
+_MP.aimLabFOVButton.Position = UDim2.fromOffset(12, 174)
 
-local aimLabPriorityButton, aimLabPriorityText = createButton(aimLabFrame, "PRIORITY: SCREEN CENTER", nil)
-aimLabPriorityButton.Name = "TargetPriorityToggle"
-aimLabPriorityButton.Position = UDim2.fromOffset(12, 218)
+_MP.aimLabPriorityButton, _MP.aimLabPriorityText = _MP.createButton(_MP.aimLabFrame, "PRIORITY: SCREEN CENTER", nil)
+_MP.aimLabPriorityButton.Name = "TargetPriorityToggle"
+_MP.aimLabPriorityButton.Position = UDim2.fromOffset(12, 218)
 
-local aimLabLineOfSightButton, aimLabLineOfSightText = createButton(aimLabFrame, "LINE OF SIGHT: ON", nil)
-aimLabLineOfSightButton.Name = "LineOfSightToggle"
-aimLabLineOfSightButton.Position = UDim2.fromOffset(12, 262)
+_MP.aimLabLineOfSightButton, _MP.aimLabLineOfSightText = _MP.createButton(_MP.aimLabFrame, "LINE OF SIGHT: ON", nil)
+_MP.aimLabLineOfSightButton.Name = "LineOfSightToggle"
+_MP.aimLabLineOfSightButton.Position = UDim2.fromOffset(12, 262)
 
-local function createAimLabValueLabel(name, text, position)
+_MP.createAimLabValueLabel = function(name, text, position)
     local label = Instance.new("TextLabel")
     label.Name = name
     label.Size = UDim2.fromOffset(142, 24)
     label.Position = position
     label.BackgroundTransparency = 1
     label.Text = text
-    label.TextColor3 = CONFIG.UI.White
+    label.TextColor3 = _MP.CONFIG.UI.White
     label.TextSize = 11
     label.Font = Enum.Font.GothamBold
     label.TextXAlignment = Enum.TextXAlignment.Center
     label.ZIndex = 1002
-    label.Parent = aimLabFrame
+    label.Parent = _MP.aimLabFrame
     return label
 end
 
-local function createAimLabStepButton(name, text, position)
+_MP.createAimLabStepButton = function(name, text, position)
     local button = Instance.new("TextButton")
     button.Name = name
     button.Size = UDim2.fromOffset(38, 30)
     button.Position = position
-    button.BackgroundColor3 = CONFIG.UI.Button
+    button.BackgroundColor3 = _MP.CONFIG.UI.Button
     button.BorderSizePixel = 0
     button.AutoButtonColor = false
     button.Text = text
-    button.TextColor3 = CONFIG.UI.White
+    button.TextColor3 = _MP.CONFIG.UI.White
     button.TextSize = 18
     button.Font = Enum.Font.GothamBold
     button.ZIndex = 1002
-    button.Parent = aimLabFrame
-    addCorner(button, 6)
-    addStroke(button, Color3.new(1, 1, 1), 0.55, 1)
-    addConnection(button.MouseEnter:Connect(function()
-        TweenService:Create(button, TweenInfo.new(0.1), {
-            BackgroundColor3 = CONFIG.UI.ButtonHover
+    button.Parent = _MP.aimLabFrame
+    _MP.addCorner(button, 6)
+    _MP.addStroke(button, Color3.new(1, 1, 1), 0.55, 1)
+    _MP.addConnection(button.MouseEnter:Connect(function()
+        _MP.TweenService:Create(button, TweenInfo.new(0.1), {
+            BackgroundColor3 = _MP.CONFIG.UI.ButtonHover
         }):Play()
     end))
-    addConnection(button.MouseLeave:Connect(function()
-        TweenService:Create(button, TweenInfo.new(0.1), {
-            BackgroundColor3 = CONFIG.UI.Button
+    _MP.addConnection(button.MouseLeave:Connect(function()
+        _MP.TweenService:Create(button, TweenInfo.new(0.1), {
+            BackgroundColor3 = _MP.CONFIG.UI.Button
         }):Play()
     end))
     return button
 end
 
-local aimLabSmoothnessLabel = createAimLabValueLabel(
+_MP.aimLabSmoothnessLabel = _MP.createAimLabValueLabel(
     "SmoothnessValue",
     "SMOOTHNESS: 35%",
     UDim2.fromOffset(75, 310)
 )
-local aimLabSmoothnessDown = createAimLabStepButton(
+_MP.aimLabSmoothnessDown = _MP.createAimLabStepButton(
     "SmoothnessDown",
     "−",
     UDim2.fromOffset(28, 307)
 )
-local aimLabSmoothnessUp = createAimLabStepButton(
+_MP.aimLabSmoothnessUp = _MP.createAimLabStepButton(
     "SmoothnessUp",
     "+",
     UDim2.fromOffset(226, 307)
 )
 
-local aimLabFOVLabel = createAimLabValueLabel(
+_MP.aimLabFOVLabel = _MP.createAimLabValueLabel(
     "FOVRadiusValue",
     "FOV RADIUS: 190 PX",
     UDim2.fromOffset(75, 354)
 )
-local aimLabFOVDown = createAimLabStepButton(
+_MP.aimLabFOVDown = _MP.createAimLabStepButton(
     "FOVRadiusDown",
     "−",
     UDim2.fromOffset(28, 351)
 )
-local aimLabFOVUp = createAimLabStepButton(
+_MP.aimLabFOVUp = _MP.createAimLabStepButton(
     "FOVRadiusUp",
     "+",
     UDim2.fromOffset(226, 351)
 )
 
-local aimLabRingButton, aimLabRingText = createButton(aimLabFrame, "FOV RING: ON", nil)
-aimLabRingButton.Name = "FOVRingToggle"
-aimLabRingButton.Position = UDim2.fromOffset(12, 394)
+_MP.aimLabRingButton, _MP.aimLabRingText = _MP.createButton(_MP.aimLabFrame, "FOV RING: ON", nil)
+_MP.aimLabRingButton.Name = "FOVRingToggle"
+_MP.aimLabRingButton.Position = UDim2.fromOffset(12, 394)
 
-local aimLabHint = Instance.new("TextLabel")
-aimLabHint.Name = "Hint"
-aimLabHint.Size = UDim2.new(1, -24, 0, 14)
-aimLabHint.Position = UDim2.fromOffset(12, 438)
-aimLabHint.BackgroundTransparency = 1
-aimLabHint.Text = "X  Toggle  •  C  Next target  •  RightAlt  Settings"
-aimLabHint.TextColor3 = CONFIG.UI.Gray
-aimLabHint.TextSize = 9
-aimLabHint.Font = Enum.Font.Gotham
-aimLabHint.TextWrapped = true
-aimLabHint.ZIndex = 1001
-aimLabHint.Parent = aimLabFrame
+_MP.aimLabHint = Instance.new("TextLabel")
+_MP.aimLabHint.Name = "Hint"
+_MP.aimLabHint.Size = UDim2.new(1, -24, 0, 14)
+_MP.aimLabHint.Position = UDim2.fromOffset(12, 438)
+_MP.aimLabHint.BackgroundTransparency = 1
+_MP.aimLabHint.Text = "X  Toggle  •  C  Next target  •  RightAlt  Settings"
+_MP.aimLabHint.TextColor3 = _MP.CONFIG.UI.Gray
+_MP.aimLabHint.TextSize = 9
+_MP.aimLabHint.Font = Enum.Font.Gotham
+_MP.aimLabHint.TextWrapped = true
+_MP.aimLabHint.ZIndex = 1001
+_MP.aimLabHint.Parent = _MP.aimLabFrame
 
-local aimLabFOVCircle = Instance.new("Frame")
-aimLabFOVCircle.Name = "AimLabFOVCircle"
-aimLabFOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-aimLabFOVCircle.Size = UDim2.fromOffset(
-    CONFIG.Aimbot.FOVRadius * 2,
-    CONFIG.Aimbot.FOVRadius * 2
+_MP.aimLabFOVCircle = Instance.new("Frame")
+_MP.aimLabFOVCircle.Name = "AimLabFOVCircle"
+_MP.aimLabFOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+_MP.aimLabFOVCircle.Size = UDim2.fromOffset(
+    _MP.CONFIG.Aimbot.FOVRadius * 2,
+    _MP.CONFIG.Aimbot.FOVRadius * 2
 )
-aimLabFOVCircle.BackgroundTransparency = 1
-aimLabFOVCircle.BorderSizePixel = 0
-aimLabFOVCircle.Visible = false
-aimLabFOVCircle.ZIndex = 950
-aimLabFOVCircle.Parent = gui
-addCorner(aimLabFOVCircle, 999)
-local aimLabFOVStroke = addStroke(
-    aimLabFOVCircle,
-    CONFIG.UI.Orange,
+_MP.aimLabFOVCircle.BackgroundTransparency = 1
+_MP.aimLabFOVCircle.BorderSizePixel = 0
+_MP.aimLabFOVCircle.Visible = false
+_MP.aimLabFOVCircle.ZIndex = 950
+_MP.aimLabFOVCircle.Parent = _MP.gui
+_MP.addCorner(_MP.aimLabFOVCircle, 999)
+_MP.aimLabFOVStroke = _MP.addStroke(
+    _MP.aimLabFOVCircle,
+    _MP.CONFIG.UI.Orange,
     0.12,
     1.5
 )
 
-local PANEL_OPEN_INFO = TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-local PANEL_CLOSE_INFO = TweenInfo.new(0.40, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-local panelAppearance = {}
-local panelTweens = {}
-local panelTargetVisibility = {}
-local panelGeneration = {}
-local function capturePanelAppearance(panel)
-    panelAppearance[panel] = panelAppearance[panel] or {Size = panel.Size, Properties = {}}
-    local cache = panelAppearance[panel].Properties
+_MP.PANEL_OPEN_INFO = TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+_MP.PANEL_CLOSE_INFO = TweenInfo.new(0.40, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+_MP.panelAppearance = {}
+_MP.panelTweens = {}
+_MP.panelTargetVisibility = {}
+_MP.panelGeneration = {}
+_MP.capturePanelAppearance = function(panel)
+    _MP.panelAppearance[panel] = _MP.panelAppearance[panel] or {Size = panel.Size, Properties = {}}
+    local cache = _MP.panelAppearance[panel].Properties
     local function capture(instance)
         if cache[instance] then
             return
@@ -1031,8 +1033,8 @@ local function capturePanelAppearance(panel)
         capture(descendant)
     end
 end
-local function cancelPanelTweens(panel)
-    local active = panelTweens[panel]
+_MP.cancelPanelTweens = function(panel)
+    local active = _MP.panelTweens[panel]
     if active then
         for _, tween in ipairs(active) do
             pcall(function()
@@ -1040,11 +1042,11 @@ local function cancelPanelTweens(panel)
             end)
         end
     end
-    panelTweens[panel] = {}
+    _MP.panelTweens[panel] = {}
 end
-local function setPanelTransparency(panel, transparency)
-    capturePanelAppearance(panel)
-    for instance, originals in pairs(panelAppearance[panel].Properties) do
+_MP.setPanelTransparency = function(panel, transparency)
+    _MP.capturePanelAppearance(panel)
+    for instance, originals in pairs(_MP.panelAppearance[panel].Properties) do
         if instance and instance.Parent then
             for property, originalValue in pairs(originals) do
                 if property == "BackgroundTransparency" or property == "TextTransparency"
@@ -1058,27 +1060,27 @@ local function setPanelTransparency(panel, transparency)
         end
     end
 end
-local function animatePanel(panel, shouldShow)
+_MP.animatePanel = function(panel, shouldShow)
     if not panel or not panel.Parent then
         return
     end
-    capturePanelAppearance(panel)
-    panelTargetVisibility[panel] = shouldShow
-    panelGeneration[panel] = (panelGeneration[panel] or 0) + 1
-    local generation = panelGeneration[panel]
-    cancelPanelTweens(panel)
-    local info = panelAppearance[panel]
-    local sizeTweenInfo = shouldShow and PANEL_OPEN_INFO or PANEL_CLOSE_INFO
+    _MP.capturePanelAppearance(panel)
+    _MP.panelTargetVisibility[panel] = shouldShow
+    _MP.panelGeneration[panel] = (_MP.panelGeneration[panel] or 0) + 1
+    local generation = _MP.panelGeneration[panel]
+    _MP.cancelPanelTweens(panel)
+    local info = _MP.panelAppearance[panel]
+    local sizeTweenInfo = shouldShow and _MP.PANEL_OPEN_INFO or _MP.PANEL_CLOSE_INFO
     if shouldShow then
         if not panel.Visible then
             panel.Size = UDim2.fromOffset(0, 0)
             panel.Visible = true
-            setPanelTransparency(panel, 1)
+            _MP.setPanelTransparency(panel, 1)
         end
     end
-    local tweens = panelTweens[panel]
+    local tweens = _MP.panelTweens[panel]
     local panelGoal = {Size = shouldShow and info.Size or UDim2.fromOffset(0, 0)}
-    local sizeTween = TweenService:Create(panel, sizeTweenInfo, panelGoal)
+    local sizeTween = _MP.TweenService:Create(panel, sizeTweenInfo, panelGoal)
     table.insert(tweens, sizeTween)
     for instance, originalValues in pairs(info.Properties) do
         if instance and instance.Parent then
@@ -1091,7 +1093,7 @@ local function animatePanel(panel, shouldShow)
                 end
             end
             if next(goal) then
-                local tween = TweenService:Create(instance, sizeTweenInfo, goal)
+                local tween = _MP.TweenService:Create(instance, sizeTweenInfo, goal)
                 table.insert(tweens, tween)
                 tween:Play()
             end
@@ -1100,7 +1102,7 @@ local function animatePanel(panel, shouldShow)
     sizeTween:Play()
     task.spawn(function()
         sizeTween.Completed:Wait()
-        if panelGeneration[panel] ~= generation then
+        if _MP.panelGeneration[panel] ~= generation then
             return
         end
         if not shouldShow then
@@ -1108,87 +1110,87 @@ local function animatePanel(panel, shouldShow)
         end
     end)
 end
-local function togglePanel(panel)
-    local showing = panelTargetVisibility[panel]
+_MP.togglePanel = function(panel)
+    local showing = _MP.panelTargetVisibility[panel]
     if showing == nil then
         showing = panel.Visible
     end
-    animatePanel(panel, not showing)
+    _MP.animatePanel(panel, not showing)
 end
-local guiVisible = true
-local localWasVisibleBeforeGuiHide = false
-local playerTPWasVisibleBeforeGuiHide = false
-local aimLabWasVisibleBeforeGuiHide = false
-local function toggleGuiVisibility()
-    if guiVisible then
-        guiVisible = false
-        localWasVisibleBeforeGuiHide = panelTargetVisibility[localFrame] == true or localFrame.Visible
-        playerTPWasVisibleBeforeGuiHide = panelTargetVisibility[playerTPFrame] == true or playerTPFrame.Visible
-        aimLabWasVisibleBeforeGuiHide = panelTargetVisibility[aimLabFrame] == true or aimLabFrame.Visible
-        animatePanel(mainFrame, false)
-        if localWasVisibleBeforeGuiHide then
-            animatePanel(localFrame, false)
+_MP.guiVisible = true
+_MP.localWasVisibleBeforeGuiHide = false
+_MP.playerTPWasVisibleBeforeGuiHide = false
+_MP.aimLabWasVisibleBeforeGuiHide = false
+_MP.toggleGuiVisibility = function()
+    if _MP.guiVisible then
+        _MP.guiVisible = false
+        _MP.localWasVisibleBeforeGuiHide = _MP.panelTargetVisibility[_MP.localFrame] == true or _MP.localFrame.Visible
+        _MP.playerTPWasVisibleBeforeGuiHide = _MP.panelTargetVisibility[_MP.playerTPFrame] == true or _MP.playerTPFrame.Visible
+        _MP.aimLabWasVisibleBeforeGuiHide = _MP.panelTargetVisibility[_MP.aimLabFrame] == true or _MP.aimLabFrame.Visible
+        _MP.animatePanel(_MP.mainFrame, false)
+        if _MP.localWasVisibleBeforeGuiHide then
+            _MP.animatePanel(_MP.localFrame, false)
         end
-        if playerTPWasVisibleBeforeGuiHide then
-            animatePanel(playerTPFrame, false)
+        if _MP.playerTPWasVisibleBeforeGuiHide then
+            _MP.animatePanel(_MP.playerTPFrame, false)
         end
-        if aimLabWasVisibleBeforeGuiHide then
-            animatePanel(aimLabFrame, false)
+        if _MP.aimLabWasVisibleBeforeGuiHide then
+            _MP.animatePanel(_MP.aimLabFrame, false)
         end
         task.delay(0.42, function()
-            if not guiVisible and gui and gui.Parent then
-                gui.Enabled = false
+            if not _MP.guiVisible and _MP.gui and _MP.gui.Parent then
+                _MP.gui.Enabled = false
             end
         end)
     else
-        guiVisible = true
-        gui.Enabled = true
-        animatePanel(mainFrame, true)
-        if localWasVisibleBeforeGuiHide then
-            animatePanel(localFrame, true)
+        _MP.guiVisible = true
+        _MP.gui.Enabled = true
+        _MP.animatePanel(_MP.mainFrame, true)
+        if _MP.localWasVisibleBeforeGuiHide then
+            _MP.animatePanel(_MP.localFrame, true)
         end
-        if playerTPWasVisibleBeforeGuiHide then
-            animatePanel(playerTPFrame, true)
+        if _MP.playerTPWasVisibleBeforeGuiHide then
+            _MP.animatePanel(_MP.playerTPFrame, true)
         end
-        if aimLabWasVisibleBeforeGuiHide then
-            animatePanel(aimLabFrame, true)
+        if _MP.aimLabWasVisibleBeforeGuiHide then
+            _MP.animatePanel(_MP.aimLabFrame, true)
         end
     end
 end
-local function getCharacterParts()
-    Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-    if not Character then
+_MP.getCharacterParts = function()
+    _MP.Character = _MP.LocalPlayer.Character or _MP.LocalPlayer.CharacterAdded:Wait()
+    if not _MP.Character then
         return false
     end
-    Humanoid = Character:FindFirstChildOfClass("Humanoid")
-    HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
-    return Humanoid ~= nil and HumanoidRootPart ~= nil
+    _MP.Humanoid = _MP.Character:FindFirstChildOfClass("Humanoid")
+    _MP.HumanoidRootPart = _MP.Character:FindFirstChild("HumanoidRootPart")
+    return _MP.Humanoid ~= nil and _MP.HumanoidRootPart ~= nil
 end
-local function isCharacterReady()
-    return Character
-        and Character.Parent
-        and Humanoid
-        and Humanoid.Parent
-        and HumanoidRootPart
-        and HumanoidRootPart.Parent
+_MP.isCharacterReady = function()
+    return _MP.Character
+        and _MP.Character.Parent
+        and _MP.Humanoid
+        and _MP.Humanoid.Parent
+        and _MP.HumanoidRootPart
+        and _MP.HumanoidRootPart.Parent
 end
-registerPanelEmotes = function(emote)
-    if not Humanoid or not Humanoid.Parent then
+_MP.registerPanelEmotes = function(emote)
+    if not _MP.Humanoid or not _MP.Humanoid.Parent then
         return nil
     end
 
     -- GetAppliedDescription() is the supported Humanoid API. It returns a
     -- description snapshot; changing that snapshot does not register emotes
     -- on the server-owned character from a client LocalScript.
-    local description = safeCall("get applied HumanoidDescription", function()
-        return Humanoid:GetAppliedDescription()
+    local description = _MP.safeCall("get applied HumanoidDescription", function()
+        return _MP.Humanoid:GetAppliedDescription()
     end)
     if not description then
         warn("[MegaPanel V14] Could not read the applied HumanoidDescription.")
         return nil
     end
 
-    local emoteMap = safeCall("read HumanoidDescription emotes", function()
+    local emoteMap = _MP.safeCall("read HumanoidDescription emotes", function()
         return description:GetEmotes()
     end)
     if type(emoteMap) ~= "table" then
@@ -1210,33 +1212,33 @@ registerPanelEmotes = function(emote)
         :format(emote.Label, tostring(emote.Id)))
     return nil
 end
-playPanelEmote = function(emote)
-    if not isCharacterReady() then
+_MP.playPanelEmote = function(emote)
+    if not _MP.isCharacterReady() then
         warn("[MegaPanel V14] Cannot play emote; character is not ready.")
         return
     end
 
-    local requestHumanoid = Humanoid
+    local requestHumanoid = _MP.Humanoid
 
-    if activeEmoteTrack then
+    if _MP.activeEmoteTrack then
         pcall(function()
-            activeEmoteTrack:Stop(0.12)
-            activeEmoteTrack:Destroy()
+            _MP.activeEmoteTrack:Stop(0.12)
+            _MP.activeEmoteTrack:Destroy()
         end)
-        activeEmoteTrack = nil
+        _MP.activeEmoteTrack = nil
     end
 
-    if activeEmoteAnimation then
-        activeEmoteAnimation:Destroy()
-        activeEmoteAnimation = nil
+    if _MP.activeEmoteAnimation then
+        _MP.activeEmoteAnimation:Destroy()
+        _MP.activeEmoteAnimation = nil
     end
 
-    local emoteName = registerPanelEmotes(emote)
+    local emoteName = _MP.registerPanelEmotes(emote)
     if not emoteName then
         return
     end
 
-    local played = safeCall("play catalog emote " .. emote.Label, function()
+    local played = _MP.safeCall("play catalog emote " .. emote.Label, function()
         return requestHumanoid:PlayEmoteAsync(emoteName)
     end)
 
@@ -1245,164 +1247,164 @@ playPanelEmote = function(emote)
             :format(emote.Label, tostring(emote.Id)))
     end
 end
-local function snapshotGameMovementValues()
-    if not isCharacterReady() then
+_MP.snapshotGameMovementValues = function()
+    if not _MP.isCharacterReady() then
         return
     end
-    gameWalkSpeed = Humanoid.WalkSpeed
-    gameJumpPower = Humanoid.JumpPower
-    gameUseJumpPower = Humanoid.UseJumpPower
+    _MP.gameWalkSpeed = _MP.Humanoid.WalkSpeed
+    _MP.gameJumpPower = _MP.Humanoid.JumpPower
+    _MP.gameUseJumpPower = _MP.Humanoid.UseJumpPower
 end
-local function applyWalkSpeed()
-    if not isCharacterReady() then
+_MP.applyWalkSpeed = function()
+    if not _MP.isCharacterReady() then
         return
     end
-    if state.WalkSpeedEnabled then
-        Humanoid.WalkSpeed = state.WalkSpeed
+    if _MP.state.WalkSpeedEnabled then
+        _MP.Humanoid.WalkSpeed = _MP.state.WalkSpeed
     else
-        Humanoid.WalkSpeed = gameWalkSpeed
+        _MP.Humanoid.WalkSpeed = _MP.gameWalkSpeed
     end
 end
-local function setWalkSpeed(value)
+_MP.setWalkSpeed = function(value)
     value = tonumber(value)
     if not value then
-        walkSpeedInput.Text = tostring(state.WalkSpeed)
+        _MP.walkSpeedInput.Text = tostring(_MP.state.WalkSpeed)
         return
     end
-    value = math.clamp(value, CONFIG.WalkSpeed.Min, CONFIG.WalkSpeed.Max)
-    state.WalkSpeed = value
-    walkSpeedInput.Text = tostring(value)
-    applyWalkSpeed()
+    value = math.clamp(value, _MP.CONFIG.WalkSpeed.Min, _MP.CONFIG.WalkSpeed.Max)
+    _MP.state.WalkSpeed = value
+    _MP.walkSpeedInput.Text = tostring(value)
+    _MP.applyWalkSpeed()
 end
-local function applyJumpPower()
-    if not isCharacterReady() then
+_MP.applyJumpPower = function()
+    if not _MP.isCharacterReady() then
         return
     end
-    if state.JumpPowerEnabled then
-        Humanoid.UseJumpPower = true
-        Humanoid.JumpPower = state.JumpPower
+    if _MP.state.JumpPowerEnabled then
+        _MP.Humanoid.UseJumpPower = true
+        _MP.Humanoid.JumpPower = _MP.state.JumpPower
     else
-        Humanoid.UseJumpPower = gameUseJumpPower
-        Humanoid.JumpPower = gameJumpPower
+        _MP.Humanoid.UseJumpPower = _MP.gameUseJumpPower
+        _MP.Humanoid.JumpPower = _MP.gameJumpPower
     end
 end
-local function setJumpPower(value)
+_MP.setJumpPower = function(value)
     value = tonumber(value)
     if not value then
-        jumpPowerInput.Text = tostring(state.JumpPower)
+        _MP.jumpPowerInput.Text = tostring(_MP.state.JumpPower)
         return
     end
-    value = math.clamp(value, CONFIG.JumpPower.Min, CONFIG.JumpPower.Max)
-    state.JumpPower = value
-    jumpPowerInput.Text = tostring(value)
-    applyJumpPower()
+    value = math.clamp(value, _MP.CONFIG.JumpPower.Min, _MP.CONFIG.JumpPower.Max)
+    _MP.state.JumpPower = value
+    _MP.jumpPowerInput.Text = tostring(value)
+    _MP.applyJumpPower()
 end
-local function setFlySpeed(value)
+_MP.setFlySpeed = function(value)
     value = tonumber(value)
     if not value then
-        flySpeedInput.Text = tostring(state.FlySpeed)
+        _MP.flySpeedInput.Text = tostring(_MP.state.FlySpeed)
         return
     end
-    value = math.clamp(value, CONFIG.Fly.MinSpeed, CONFIG.Fly.MaxSpeed)
-    state.FlySpeed = value
-    flySpeedInput.Text = tostring(value)
+    value = math.clamp(value, _MP.CONFIG.Fly.MinSpeed, _MP.CONFIG.Fly.MaxSpeed)
+    _MP.state.FlySpeed = value
+    _MP.flySpeedInput.Text = tostring(value)
 end
-addConnection(walkSpeedInput.FocusLost:Connect(function()
-    safeCall("WalkSpeed input", setWalkSpeed, walkSpeedInput.Text)
+_MP.addConnection(_MP.walkSpeedInput.FocusLost:Connect(function()
+    _MP.safeCall("WalkSpeed input", _MP.setWalkSpeed, _MP.walkSpeedInput.Text)
 end))
-addConnection(jumpPowerInput.FocusLost:Connect(function()
-    safeCall("JumpPower input", setJumpPower, jumpPowerInput.Text)
+_MP.addConnection(_MP.jumpPowerInput.FocusLost:Connect(function()
+    _MP.safeCall("JumpPower input", _MP.setJumpPower, _MP.jumpPowerInput.Text)
 end))
-addConnection(flySpeedInput.FocusLost:Connect(function()
-    safeCall("FlySpeed input", setFlySpeed, flySpeedInput.Text)
+_MP.addConnection(_MP.flySpeedInput.FocusLost:Connect(function()
+    _MP.safeCall("FlySpeed input", _MP.setFlySpeed, _MP.flySpeedInput.Text)
 end))
-addConnection(walkSpeedToggle.MouseButton1Click:Connect(function()
-    safeCall("toggle WalkSpeed", function()
-        state.WalkSpeedEnabled = not state.WalkSpeedEnabled
-        setButtonState(walkSpeedToggle, state.WalkSpeedEnabled, "WalkSpeed: " .. (state.WalkSpeedEnabled and "ON" or "OFF"))
-        applyWalkSpeed()
+_MP.addConnection(_MP.walkSpeedToggle.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle WalkSpeed", function()
+        _MP.state.WalkSpeedEnabled = not _MP.state.WalkSpeedEnabled
+        _MP.setButtonState(_MP.walkSpeedToggle, _MP.state.WalkSpeedEnabled, "WalkSpeed: " .. (_MP.state.WalkSpeedEnabled and "ON" or "OFF"))
+        _MP.applyWalkSpeed()
     end)
 end))
-addConnection(jumpPowerToggle.MouseButton1Click:Connect(function()
-    safeCall("toggle JumpPower", function()
-        state.JumpPowerEnabled = not state.JumpPowerEnabled
-        setButtonState(jumpPowerToggle, state.JumpPowerEnabled, "JumpPower: " .. (state.JumpPowerEnabled and "ON" or "OFF"))
-        applyJumpPower()
+_MP.addConnection(_MP.jumpPowerToggle.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle JumpPower", function()
+        _MP.state.JumpPowerEnabled = not _MP.state.JumpPowerEnabled
+        _MP.setButtonState(_MP.jumpPowerToggle, _MP.state.JumpPowerEnabled, "JumpPower: " .. (_MP.state.JumpPowerEnabled and "ON" or "OFF"))
+        _MP.applyJumpPower()
     end)
 end))
-local function setInfiniteJump(enabled)
-    state.InfiniteJump = enabled
-    setButtonState(infiniteJumpButton, enabled, "Inf. Jump: " .. (enabled and "ON" or "OFF"))
+_MP.setInfiniteJump = function(enabled)
+    _MP.state.InfiniteJump = enabled
+    _MP.setButtonState(_MP.infiniteJumpButton, enabled, "Inf. Jump: " .. (enabled and "ON" or "OFF"))
 end
-addConnection(UserInputService.JumpRequest:Connect(function()
-    if not state.InfiniteJump or not isCharacterReady() then
+_MP.addConnection(_MP.UserInputService.JumpRequest:Connect(function()
+    if not _MP.state.InfiniteJump or not _MP.isCharacterReady() then
         return
     end
-    safeCall("Infinite Jump", function()
-        Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+    _MP.safeCall("Infinite Jump", function()
+        _MP.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
     end)
 end))
-addConnection(infiniteJumpButton.MouseButton1Click:Connect(function()
-    setInfiniteJump(not state.InfiniteJump)
+_MP.addConnection(_MP.infiniteJumpButton.MouseButton1Click:Connect(function()
+    _MP.setInfiniteJump(not _MP.state.InfiniteJump)
 end))
-local lastBhopTime = 0
-local function setBhop(enabled)
-    state.Bhop = enabled
-    setButtonState(bhopButton, enabled, "Bhop: " .. (enabled and "ON" or "OFF"))
+_MP.lastBhopTime = 0
+_MP.setBhop = function(enabled)
+    _MP.state.Bhop = enabled
+    _MP.setButtonState(_MP.bhopButton, enabled, "Bhop: " .. (enabled and "ON" or "OFF"))
 end
-addConnection(bhopButton.MouseButton1Click:Connect(function()
-    safeCall("toggle Bhop", function()
-        setBhop(not state.Bhop)
+_MP.addConnection(_MP.bhopButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle Bhop", function()
+        _MP.setBhop(not _MP.state.Bhop)
     end)
 end))
-local noclipOriginal = {}
-local function applyNoclipToCharacter()
-    if not isCharacterReady() then
+_MP.noclipOriginal = {}
+_MP.applyNoclipToCharacter = function()
+    if not _MP.isCharacterReady() then
         return
     end
-    for _, instance in ipairs(Character:GetDescendants()) do
+    for _, instance in ipairs(_MP.Character:GetDescendants()) do
         if instance:IsA("BasePart") then
-            if noclipOriginal[instance] == nil then
-                noclipOriginal[instance] = instance.CanCollide
+            if _MP.noclipOriginal[instance] == nil then
+                _MP.noclipOriginal[instance] = instance.CanCollide
             end
             instance.CanCollide = false
         end
     end
 end
-local function stopNoclip()
-    for instance, originalValue in pairs(noclipOriginal) do
+_MP.stopNoclip = function()
+    for instance, originalValue in pairs(_MP.noclipOriginal) do
         if instance and instance.Parent then
             instance.CanCollide = originalValue
         end
     end
-    table.clear(noclipOriginal)
+    table.clear(_MP.noclipOriginal)
 end
-local function setNoclip(enabled)
-    state.Noclip = enabled
+_MP.setNoclip = function(enabled)
+    _MP.state.Noclip = enabled
     if enabled then
-        applyNoclipToCharacter()
+        _MP.applyNoclipToCharacter()
     else
-        stopNoclip()
+        _MP.stopNoclip()
     end
-    setButtonState(noclipButton, enabled, "Noclip: " .. (enabled and "ON" or "OFF"))
+    _MP.setButtonState(_MP.noclipButton, enabled, "Noclip: " .. (enabled and "ON" or "OFF"))
 end
-addConnection(noclipButton.MouseButton1Click:Connect(function()
-    safeCall("toggle Noclip", function()
-        setNoclip(not state.Noclip)
+_MP.addConnection(_MP.noclipButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle Noclip", function()
+        _MP.setNoclip(not _MP.state.Noclip)
     end)
 end))
-local flyAttachment
-local flyVelocity
-local flyOrientation
-local flyOldAutoRotate
-local flyOldPlatformStand
-local flyControllerRoot
-local flyVehicleMode = false
-local function getVehicleControllerRoot()
-    if not Humanoid or not Humanoid.Parent then
+_MP.flyAttachment
+_MP.flyVelocity
+_MP.flyOrientation
+_MP.flyOldAutoRotate
+_MP.flyOldPlatformStand
+_MP.flyControllerRoot
+_MP.flyVehicleMode = false
+_MP.getVehicleControllerRoot = function()
+    if not _MP.Humanoid or not _MP.Humanoid.Parent then
         return nil
     end
-    local seatPart = Humanoid.SeatPart
+    local seatPart = _MP.Humanoid.SeatPart
     if not seatPart or not seatPart:IsA("BasePart") then
         return nil
     end
@@ -1410,7 +1412,7 @@ local function getVehicleControllerRoot()
     if not root or not root.Parent then
         return nil
     end
-    if root == HumanoidRootPart then
+    if root == _MP.HumanoidRootPart then
         return nil
     end
     if root.Anchored then
@@ -1418,166 +1420,166 @@ local function getVehicleControllerRoot()
     end
     return root
 end
-local function destroyFlyControllers()
-    if flyVelocity then
-        safeCall("destroy fly velocity", function()
-            flyVelocity:Destroy()
+_MP.destroyFlyControllers = function()
+    if _MP.flyVelocity then
+        _MP.safeCall("destroy fly velocity", function()
+            _MP.flyVelocity:Destroy()
         end)
-        flyVelocity = nil
+        _MP.flyVelocity = nil
     end
-    if flyOrientation then
-        safeCall("destroy fly orientation", function()
-            flyOrientation:Destroy()
+    if _MP.flyOrientation then
+        _MP.safeCall("destroy fly orientation", function()
+            _MP.flyOrientation:Destroy()
         end)
-        flyOrientation = nil
+        _MP.flyOrientation = nil
     end
-    if flyAttachment then
-        safeCall("destroy fly attachment", function()
-            flyAttachment:Destroy()
+    if _MP.flyAttachment then
+        _MP.safeCall("destroy fly attachment", function()
+            _MP.flyAttachment:Destroy()
         end)
-        flyAttachment = nil
+        _MP.flyAttachment = nil
     end
-    flyControllerRoot = nil
-    flyVehicleMode = false
+    _MP.flyControllerRoot = nil
+    _MP.flyVehicleMode = false
 end
-local function createFlyControllers(root, vehicleMode)
+_MP.createFlyControllers = function(root, vehicleMode)
     if not root or not root.Parent then
         return false
     end
     if root.Anchored then
         return false
     end
-    destroyFlyControllers()
-    flyControllerRoot = root
-    flyVehicleMode = vehicleMode
-    flyAttachment = Instance.new("Attachment")
-    flyAttachment.Name = "MegaPanelV13_FlyAttachment"
-    flyAttachment.Parent = root
-    flyVelocity = Instance.new("LinearVelocity")
-    flyVelocity.Name = "MegaPanelV13_LinearVelocity"
-    flyVelocity.Attachment0 = flyAttachment
-    flyVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
-    flyVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-    flyVelocity.ForceLimitsEnabled = false
-    flyVelocity.VectorVelocity = Vector3.zero
-    flyVelocity.Parent = root
-    flyOrientation = Instance.new("AlignOrientation")
-    flyOrientation.Name = "MegaPanelV13_AlignOrientation"
-    flyOrientation.Attachment0 = flyAttachment
-    flyOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
-    flyOrientation.RigidityEnabled = true
-    flyOrientation.Responsiveness = 200
-    flyOrientation.MaxTorque = math.huge
-    flyOrientation.Parent = root
+    _MP.destroyFlyControllers()
+    _MP.flyControllerRoot = root
+    _MP.flyVehicleMode = vehicleMode
+    _MP.flyAttachment = Instance.new("Attachment")
+    _MP.flyAttachment.Name = "MegaPanelV13_FlyAttachment"
+    _MP.flyAttachment.Parent = root
+    _MP.flyVelocity = Instance.new("LinearVelocity")
+    _MP.flyVelocity.Name = "MegaPanelV13_LinearVelocity"
+    _MP.flyVelocity.Attachment0 = _MP.flyAttachment
+    _MP.flyVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+    _MP.flyVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+    _MP.flyVelocity.ForceLimitsEnabled = false
+    _MP.flyVelocity.VectorVelocity = Vector3.zero
+    _MP.flyVelocity.Parent = root
+    _MP.flyOrientation = Instance.new("AlignOrientation")
+    _MP.flyOrientation.Name = "MegaPanelV13_AlignOrientation"
+    _MP.flyOrientation.Attachment0 = _MP.flyAttachment
+    _MP.flyOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
+    _MP.flyOrientation.RigidityEnabled = true
+    _MP.flyOrientation.Responsiveness = 200
+    _MP.flyOrientation.MaxTorque = math.huge
+    _MP.flyOrientation.Parent = root
     return true
 end
-local function stopFlying()
-    state.Flying = false
-    destroyFlyControllers()
-    if Humanoid and Humanoid.Parent then
-        if flyOldAutoRotate ~= nil then
-            Humanoid.AutoRotate = flyOldAutoRotate
+_MP.stopFlying = function()
+    _MP.state.Flying = false
+    _MP.destroyFlyControllers()
+    if _MP.Humanoid and _MP.Humanoid.Parent then
+        if _MP.flyOldAutoRotate ~= nil then
+            _MP.Humanoid.AutoRotate = _MP.flyOldAutoRotate
         else
-            Humanoid.AutoRotate = true
+            _MP.Humanoid.AutoRotate = true
         end
-        if flyOldPlatformStand ~= nil then
-            Humanoid.PlatformStand = flyOldPlatformStand
+        if _MP.flyOldPlatformStand ~= nil then
+            _MP.Humanoid.PlatformStand = _MP.flyOldPlatformStand
         else
-            Humanoid.PlatformStand = false
+            _MP.Humanoid.PlatformStand = false
         end
-        applyWalkSpeed()
+        _MP.applyWalkSpeed()
     end
-    flyOldAutoRotate = nil
-    flyOldPlatformStand = nil
-    setButtonState(flyButton, false, "Flying: OFF")
+    _MP.flyOldAutoRotate = nil
+    _MP.flyOldPlatformStand = nil
+    _MP.setButtonState(_MP.flyButton, false, "Flying: OFF")
 end
-local function startFlying()
-    if not isCharacterReady() then
+_MP.startFlying = function()
+    if not _MP.isCharacterReady() then
         return
     end
-    if state.Flying then
-        local vehicleRoot = getVehicleControllerRoot()
-        if flyVehicleMode and vehicleRoot and vehicleRoot ~= flyControllerRoot then
-            if not createFlyControllers(vehicleRoot, true) then
-                stopFlying()
+    if _MP.state.Flying then
+        local vehicleRoot = _MP.getVehicleControllerRoot()
+        if _MP.flyVehicleMode and vehicleRoot and vehicleRoot ~= _MP.flyControllerRoot then
+            if not _MP.createFlyControllers(vehicleRoot, true) then
+                _MP.stopFlying()
             end
-        elseif not flyVehicleMode and not vehicleRoot and flyControllerRoot ~= HumanoidRootPart then
-            if not createFlyControllers(HumanoidRootPart, false) then
-                stopFlying()
+        elseif not _MP.flyVehicleMode and not vehicleRoot and _MP.flyControllerRoot ~= _MP.HumanoidRootPart then
+            if not _MP.createFlyControllers(_MP.HumanoidRootPart, false) then
+                _MP.stopFlying()
             end
         end
         return
     end
-    state.Flying = true
-    flyOldAutoRotate = Humanoid.AutoRotate
-    flyOldPlatformStand = Humanoid.PlatformStand
-    local vehicleRoot = getVehicleControllerRoot()
+    _MP.state.Flying = true
+    _MP.flyOldAutoRotate = _MP.Humanoid.AutoRotate
+    _MP.flyOldPlatformStand = _MP.Humanoid.PlatformStand
+    local vehicleRoot = _MP.getVehicleControllerRoot()
     if vehicleRoot then
-        Humanoid.AutoRotate = false
-        if not createFlyControllers(vehicleRoot, true) then
-            state.Flying = false
-            Humanoid.AutoRotate = flyOldAutoRotate
-            flyOldAutoRotate = nil
-            flyOldPlatformStand = nil
+        _MP.Humanoid.AutoRotate = false
+        if not _MP.createFlyControllers(vehicleRoot, true) then
+            _MP.state.Flying = false
+            _MP.Humanoid.AutoRotate = _MP.flyOldAutoRotate
+            _MP.flyOldAutoRotate = nil
+            _MP.flyOldPlatformStand = nil
             return
         end
     else
-        Humanoid.AutoRotate = false
-        Humanoid.PlatformStand = true
-        if not createFlyControllers(HumanoidRootPart, false) then
-            state.Flying = false
-            Humanoid.AutoRotate = flyOldAutoRotate
-            Humanoid.PlatformStand = flyOldPlatformStand
-            flyOldAutoRotate = nil
-            flyOldPlatformStand = nil
+        _MP.Humanoid.AutoRotate = false
+        _MP.Humanoid.PlatformStand = true
+        if not _MP.createFlyControllers(_MP.HumanoidRootPart, false) then
+            _MP.state.Flying = false
+            _MP.Humanoid.AutoRotate = _MP.flyOldAutoRotate
+            _MP.Humanoid.PlatformStand = _MP.flyOldPlatformStand
+            _MP.flyOldAutoRotate = nil
+            _MP.flyOldPlatformStand = nil
             return
         end
     end
-    setButtonState(flyButton, true, "Flying: ON")
+    _MP.setButtonState(_MP.flyButton, true, "Flying: ON")
 end
-local function updateFlyControllerMode()
-    if not state.Flying or not isCharacterReady() then
+_MP.updateFlyControllerMode = function()
+    if not _MP.state.Flying or not _MP.isCharacterReady() then
         return
     end
-    local vehicleRoot = getVehicleControllerRoot()
+    local vehicleRoot = _MP.getVehicleControllerRoot()
     if vehicleRoot then
-        if not flyVehicleMode or flyControllerRoot ~= vehicleRoot then
-            if Humanoid then
-                Humanoid.PlatformStand = false
-                Humanoid.AutoRotate = false
+        if not _MP.flyVehicleMode or _MP.flyControllerRoot ~= vehicleRoot then
+            if _MP.Humanoid then
+                _MP.Humanoid.PlatformStand = false
+                _MP.Humanoid.AutoRotate = false
             end
-            if not createFlyControllers(vehicleRoot, true) then
-                stopFlying()
+            if not _MP.createFlyControllers(vehicleRoot, true) then
+                _MP.stopFlying()
             end
         end
     else
-        if flyVehicleMode then
-            destroyFlyControllers()
-            if Humanoid then
-                Humanoid.AutoRotate = false
-                Humanoid.PlatformStand = true
+        if _MP.flyVehicleMode then
+            _MP.destroyFlyControllers()
+            if _MP.Humanoid then
+                _MP.Humanoid.AutoRotate = false
+                _MP.Humanoid.PlatformStand = true
             end
-            if not createFlyControllers(HumanoidRootPart, false) then
-                stopFlying()
+            if not _MP.createFlyControllers(_MP.HumanoidRootPart, false) then
+                _MP.stopFlying()
             end
         end
     end
 end
-local function updateFly()
-    if not state.Flying then
+_MP.updateFly = function()
+    if not _MP.state.Flying then
         return
     end
-    if not isCharacterReady() then
+    if not _MP.isCharacterReady() then
         return
     end
-    if UserInputService:GetFocusedTextBox() then
-        if flyVelocity then
-            flyVelocity.VectorVelocity = Vector3.zero
+    if _MP.UserInputService:GetFocusedTextBox() then
+        if _MP.flyVelocity then
+            _MP.flyVelocity.VectorVelocity = Vector3.zero
         end
         return
     end
-    updateFlyControllerMode()
-    if not flyVelocity or not flyOrientation or not flyControllerRoot then
+    _MP.updateFlyControllerMode()
+    if not _MP.flyVelocity or not _MP.flyOrientation or not _MP.flyControllerRoot then
         return
     end
     local camera = workspace.CurrentCamera
@@ -1588,155 +1590,155 @@ local function updateFly()
     local forward = camera.CFrame.LookVector
     local right = camera.CFrame.RightVector
     local up = Vector3.yAxis
-    if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+    if _MP.UserInputService:IsKeyDown(Enum.KeyCode.W) then
         movement += forward
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+    if _MP.UserInputService:IsKeyDown(Enum.KeyCode.S) then
         movement -= forward
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+    if _MP.UserInputService:IsKeyDown(Enum.KeyCode.D) then
         movement += right
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+    if _MP.UserInputService:IsKeyDown(Enum.KeyCode.A) then
         movement -= right
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+    if _MP.UserInputService:IsKeyDown(Enum.KeyCode.Space) then
         movement += up
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+    if _MP.UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
         movement -= up
     end
     if movement.Magnitude > 0 then
-        movement = movement.Unit * state.FlySpeed
+        movement = movement.Unit * _MP.state.FlySpeed
     end
-    safeCall("update fly velocity", function()
-        if flyVelocity and flyVelocity.Parent then
-            flyVelocity.VectorVelocity = movement
+    _MP.safeCall("update fly velocity", function()
+        if _MP.flyVelocity and _MP.flyVelocity.Parent then
+            _MP.flyVelocity.VectorVelocity = movement
         end
     end)
     local look = camera.CFrame.LookVector
     if look.Magnitude > 0 then
-        safeCall("update fly orientation", function()
-            if flyOrientation and flyOrientation.Parent then
-                flyOrientation.CFrame = CFrame.lookAt(Vector3.zero, look)
+        _MP.safeCall("update fly orientation", function()
+            if _MP.flyOrientation and _MP.flyOrientation.Parent then
+                _MP.flyOrientation.CFrame = CFrame.lookAt(Vector3.zero, look)
             end
         end)
     end
 end
-addConnection(flyButton.MouseButton1Click:Connect(function()
-    safeCall("toggle Fly", function()
-        if state.Flying then
-            stopFlying()
+_MP.addConnection(_MP.flyButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle Fly", function()
+        if _MP.state.Flying then
+            _MP.stopFlying()
         else
-            startFlying()
+            _MP.startFlying()
         end
     end)
 end))
-local originalLighting
-local lastFullBrightUpdate = 0
-local function startFullBright()
-    if originalLighting then
+_MP.originalLighting
+_MP.lastFullBrightUpdate = 0
+_MP.startFullBright = function()
+    if _MP.originalLighting then
         return
     end
-    originalLighting = {
-        Brightness = Lighting.Brightness,
-        ClockTime = Lighting.ClockTime,
-        FogEnd = Lighting.FogEnd,
-        Ambient = Lighting.Ambient,
-        OutdoorAmbient = Lighting.OutdoorAmbient,
+    _MP.originalLighting = {
+        Brightness = _MP.Lighting.Brightness,
+        ClockTime = _MP.Lighting.ClockTime,
+        FogEnd = _MP.Lighting.FogEnd,
+        Ambient = _MP.Lighting.Ambient,
+        OutdoorAmbient = _MP.Lighting.OutdoorAmbient,
     }
-    setButtonState(fullBrightButton, true, "FullBright: ON")
+    _MP.setButtonState(_MP.fullBrightButton, true, "FullBright: ON")
 end
-local function stopFullBright()
-    if not originalLighting then
+_MP.stopFullBright = function()
+    if not _MP.originalLighting then
         return
     end
-    safeCall("restore lighting", function()
-        Lighting.Brightness = originalLighting.Brightness
-        Lighting.ClockTime = originalLighting.ClockTime
-        Lighting.FogEnd = originalLighting.FogEnd
-        Lighting.Ambient = originalLighting.Ambient
-        Lighting.OutdoorAmbient = originalLighting.OutdoorAmbient
+    _MP.safeCall("restore lighting", function()
+        _MP.Lighting.Brightness = _MP.originalLighting.Brightness
+        _MP.Lighting.ClockTime = _MP.originalLighting.ClockTime
+        _MP.Lighting.FogEnd = _MP.originalLighting.FogEnd
+        _MP.Lighting.Ambient = _MP.originalLighting.Ambient
+        _MP.Lighting.OutdoorAmbient = _MP.originalLighting.OutdoorAmbient
     end)
-    originalLighting = nil
-    setButtonState(fullBrightButton, false, "FullBright: OFF")
+    _MP.originalLighting = nil
+    _MP.setButtonState(_MP.fullBrightButton, false, "FullBright: OFF")
 end
-local function updateFullBright()
-    if not state.FullBright then
+_MP.updateFullBright = function()
+    if not _MP.state.FullBright then
         return
     end
-    if os.clock() - lastFullBrightUpdate < CONFIG.FullBright.RefreshInterval then
+    if os.clock() - _MP.lastFullBrightUpdate < _MP.CONFIG.FullBright.RefreshInterval then
         return
     end
-    lastFullBrightUpdate = os.clock()
-    Lighting.Brightness = 2
-    Lighting.ClockTime = 14
-    Lighting.FogEnd = 100000
-    Lighting.Ambient = Color3.new(1, 1, 1)
-    Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+    _MP.lastFullBrightUpdate = os.clock()
+    _MP.Lighting.Brightness = 2
+    _MP.Lighting.ClockTime = 14
+    _MP.Lighting.FogEnd = 100000
+    _MP.Lighting.Ambient = Color3.new(1, 1, 1)
+    _MP.Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
 end
-local function setFullBright(enabled)
-    state.FullBright = enabled
+_MP.setFullBright = function(enabled)
+    _MP.state.FullBright = enabled
     if enabled then
-        startFullBright()
+        _MP.startFullBright()
     else
-        stopFullBright()
+        _MP.stopFullBright()
     end
 end
-addConnection(fullBrightButton.MouseButton1Click:Connect(function()
-    safeCall("toggle FullBright", function()
-        setFullBright(not state.FullBright)
+_MP.addConnection(_MP.fullBrightButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle FullBright", function()
+        _MP.setFullBright(not _MP.state.FullBright)
     end)
 end))
-local highlightFolder = Instance.new("Folder")
-highlightFolder.Name = "MegaPanelV13_Highlights"
-highlightFolder.Parent = workspace
-local highlights = {}
-local lastHighlightRefresh = 0
-local lastHighlightInfoRefresh = 0
-local function getTargetPart(player)
+_MP.highlightFolder = Instance.new("Folder")
+_MP.highlightFolder.Name = "MegaPanelV13_Highlights"
+_MP.highlightFolder.Parent = workspace
+_MP.highlights = {}
+_MP.lastHighlightRefresh = 0
+_MP.lastHighlightInfoRefresh = 0
+_MP.getTargetPart = function(player)
     local character = player.Character
     if not character then
         return nil
     end
-    local targetPart = character:FindFirstChild(CONFIG.Aimbot.TargetPart)
+    local targetPart = character:FindFirstChild(_MP.CONFIG.Aimbot.TargetPart)
     if targetPart and targetPart:IsA("BasePart") then
         return targetPart
     end
     return nil
 end
-local function getTargetHumanoid(player)
+_MP.getTargetHumanoid = function(player)
     local character = player.Character
     if not character then
         return nil
     end
     return character:FindFirstChildOfClass("Humanoid")
 end
-local function isAlive(player)
-    local targetPart = getTargetPart(player)
-    local humanoid = getTargetHumanoid(player)
+_MP.isAlive = function(player)
+    local targetPart = _MP.getTargetPart(player)
+    local humanoid = _MP.getTargetHumanoid(player)
     return humanoid ~= nil and humanoid.Health > 0 and targetPart ~= nil
 end
-local function isTeammate(player)
-    if LocalPlayer.Team == nil then
+_MP.isTeammate = function(player)
+    if _MP.LocalPlayer.Team == nil then
         return false
     end
-    return player.Team == LocalPlayer.Team
+    return player.Team == _MP.LocalPlayer.Team
 end
-local function getHighlightColor(player)
-    if player == state.CurrentTarget then
-        return CONFIG.UI.Yellow
+_MP.getHighlightColor = function(player)
+    if player == _MP.state.CurrentTarget then
+        return _MP.CONFIG.UI.Yellow
     end
-    if isTeammate(player) then
-        return CONFIG.UI.Green
+    if _MP.isTeammate(player) then
+        return _MP.CONFIG.UI.Green
     end
-    return CONFIG.UI.Red
+    return _MP.CONFIG.UI.Red
 end
-local function getOrCreateInfoGui(player, character)
-    local info = highlights[player]
+_MP.getOrCreateInfoGui = function(player, character)
+    local info = _MP.highlights[player]
     if not info then
         info = {}
-        highlights[player] = info
+        _MP.highlights[player] = info
     end
     local head = character:FindFirstChild("Head")
     if not head then
@@ -1750,17 +1752,17 @@ local function getOrCreateInfoGui(player, character)
         billboard.Name = "MegaPanelV13_PlayerInfo_" .. tostring(player.UserId)
         billboard.AlwaysOnTop = true
         billboard.LightInfluence = 0
-        billboard.Size = UDim2.fromOffset(CONFIG.Highlight.BillboardSize.X, CONFIG.Highlight.BillboardSize.Y)
-        billboard.StudsOffset = CONFIG.Highlight.StudsOffset
+        billboard.Size = UDim2.fromOffset(_MP.CONFIG.Highlight.BillboardSize.X, _MP.CONFIG.Highlight.BillboardSize.Y)
+        billboard.StudsOffset = _MP.CONFIG.Highlight.StudsOffset
         billboard.MaxDistance = 100000
-        billboard.Enabled = state.Highlight
+        billboard.Enabled = _MP.state.Highlight
         billboard.Adornee = head
-        billboard.Parent = PlayerGui
+        billboard.Parent = _MP.PlayerGui
         local label = Instance.new("TextLabel")
         label.Name = "Info"
         label.Size = UDim2.fromScale(1, 1)
         label.BackgroundTransparency = 1
-        label.TextColor3 = CONFIG.UI.White
+        label.TextColor3 = _MP.CONFIG.UI.White
         label.TextStrokeTransparency = 0.15
         label.TextStrokeColor3 = Color3.new(0, 0, 0)
         label.TextSize = 14
@@ -1773,19 +1775,19 @@ local function getOrCreateInfoGui(player, character)
         info.label = label
     end
     info.billboard.Adornee = head
-    info.billboard.Enabled = state.Highlight
+    info.billboard.Enabled = _MP.state.Highlight
     return info
 end
-local function updatePlayerInfo(player)
-    if player == LocalPlayer then
+_MP.updatePlayerInfo = function(player)
+    if player == _MP.LocalPlayer then
         return
     end
-    local info = highlights[player]
+    local info = _MP.highlights[player]
     if not info then
         return
     end
     local character = player.Character
-    local humanoid = getTargetHumanoid(player)
+    local humanoid = _MP.getTargetHumanoid(player)
     local head = character and character:FindFirstChild("Head")
     if not character or not humanoid or humanoid.Health <= 0 or not head then
         if info.highlight then
@@ -1802,31 +1804,31 @@ local function updatePlayerInfo(player)
             nickname = player.Name
         end
         info.label.Text = string.format("%s\nHP: %.0f / %.0f", nickname, math.max(0, humanoid.Health), math.max(0, humanoid.MaxHealth))
-        info.label.TextColor3 = getHighlightColor(player)
+        info.label.TextColor3 = _MP.getHighlightColor(player)
     end
     if info.billboard then
         info.billboard.Adornee = head
-        info.billboard.Enabled = state.Highlight
+        info.billboard.Enabled = _MP.state.Highlight
     end
 end
-local function createOrUpdateHighlight(player)
-    if player == LocalPlayer then
+_MP.createOrUpdateHighlight = function(player)
+    if player == _MP.LocalPlayer then
         return
     end
     local character = player.Character
-    local humanoid = getTargetHumanoid(player)
+    local humanoid = _MP.getTargetHumanoid(player)
     local head = character and character:FindFirstChild("Head")
-    local info = highlights[player]
+    local info = _MP.highlights[player]
     if not info then
         info = {}
-        highlights[player] = info
+        _MP.highlights[player] = info
     end
-    if not state.Highlight then
+    if not _MP.state.Highlight then
         return
     end
     if not character or not humanoid or humanoid.Health <= 0 or not head then
         if info.highlight then
-            safeCall("release invalid highlight", function()
+            _MP.safeCall("release invalid highlight", function()
                 info.highlight:Destroy()
             end)
             info.highlight = nil
@@ -1841,53 +1843,53 @@ local function createOrUpdateHighlight(player)
         highlight = Instance.new("Highlight")
         highlight.Name = "MegaPanelV13_Player_" .. tostring(player.UserId)
         highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        highlight.FillTransparency = CONFIG.Highlight.FillTransparency
-        highlight.OutlineTransparency = CONFIG.Highlight.OutlineTransparency
-        highlight.Parent = highlightFolder
+        highlight.FillTransparency = _MP.CONFIG.Highlight.FillTransparency
+        highlight.OutlineTransparency = _MP.CONFIG.Highlight.OutlineTransparency
+        highlight.Parent = _MP.highlightFolder
         info.highlight = highlight
     end
-    local color = getHighlightColor(player)
+    local color = _MP.getHighlightColor(player)
     highlight.Adornee = character
     highlight.FillColor = color
     highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
     highlight.Enabled = true
-    getOrCreateInfoGui(player, character)
-    updatePlayerInfo(player)
+    _MP.getOrCreateInfoGui(player, character)
+    _MP.updatePlayerInfo(player)
 end
-local function removeHighlight(player)
-    local info = highlights[player]
+_MP.removeHighlight = function(player)
+    local info = _MP.highlights[player]
     if not info then
         return
     end
     if info.highlight then
-        safeCall("remove highlight", function()
+        _MP.safeCall("remove highlight", function()
             info.highlight:Destroy()
         end)
     end
     if info.billboard then
-        safeCall("remove highlight info", function()
+        _MP.safeCall("remove highlight info", function()
             info.billboard:Destroy()
         end)
     end
-    highlights[player] = nil
+    _MP.highlights[player] = nil
 end
-local function refreshHighlights(force)
-    if not state.Highlight then
+_MP.refreshHighlights = function(force)
+    if not _MP.state.Highlight then
         return
     end
     local now = os.clock()
-    if not force and now - lastHighlightRefresh < CONFIG.Highlight.RefreshInterval then
+    if not force and now - _MP.lastHighlightRefresh < _MP.CONFIG.Highlight.RefreshInterval then
         return
     end
-    lastHighlightRefresh = now
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer then
-            safeCall("refresh highlight for " .. player.Name, createOrUpdateHighlight, player)
+    _MP.lastHighlightRefresh = now
+    for _, player in ipairs(_MP.Players:GetPlayers()) do
+        if player ~= _MP.LocalPlayer then
+            _MP.safeCall("refresh highlight for " .. player.Name, _MP.createOrUpdateHighlight, player)
         end
     end
-    for player, info in pairs(highlights) do
+    for player, info in pairs(_MP.highlights) do
         if not player.Parent then
-            removeHighlight(player)
+            _MP.removeHighlight(player)
         elseif not player.Character then
             if info.highlight then
                 info.highlight.Enabled = false
@@ -1898,28 +1900,28 @@ local function refreshHighlights(force)
         end
     end
 end
-local function updateHighlightInfo(force)
-    if not state.Highlight then
+_MP.updateHighlightInfo = function(force)
+    if not _MP.state.Highlight then
         return
     end
     local now = os.clock()
-    if not force and now - lastHighlightInfoRefresh < CONFIG.Highlight.InfoRefreshInterval then
+    if not force and now - _MP.lastHighlightInfoRefresh < _MP.CONFIG.Highlight.InfoRefreshInterval then
         return
     end
-    lastHighlightInfoRefresh = now
-    for player in pairs(highlights) do
-        safeCall("update highlight info for " .. player.Name, updatePlayerInfo, player)
+    _MP.lastHighlightInfoRefresh = now
+    for player in pairs(_MP.highlights) do
+        _MP.safeCall("update highlight info for " .. player.Name, _MP.updatePlayerInfo, player)
     end
 end
-local function setHighlight(enabled)
-    state.Highlight = enabled
+_MP.setHighlight = function(enabled)
+    _MP.state.Highlight = enabled
     if enabled then
-        refreshHighlights(true)
-        updateHighlightInfo(true)
+        _MP.refreshHighlights(true)
+        _MP.updateHighlightInfo(true)
     else
-        for _, info in pairs(highlights) do
+        for _, info in pairs(_MP.highlights) do
             if info.highlight then
-                safeCall("release highlight slot", function()
+                _MP.safeCall("release highlight slot", function()
                     info.highlight:Destroy()
                 end)
                 info.highlight = nil
@@ -1929,62 +1931,62 @@ local function setHighlight(enabled)
             end
         end
     end
-    setButtonState(highlightButton, enabled, "Highlight: " .. (enabled and "ON" or "OFF"))
+    _MP.setButtonState(_MP.highlightButton, enabled, "Highlight: " .. (enabled and "ON" or "OFF"))
 end
-addConnection(highlightButton.MouseButton1Click:Connect(function()
-    safeCall("toggle Highlight", function()
-        setHighlight(not state.Highlight)
+_MP.addConnection(_MP.highlightButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle Highlight", function()
+        _MP.setHighlight(not _MP.state.Highlight)
     end)
 end))
-local function hookPlayerHighlightEvents(player)
-    if player == LocalPlayer then
+_MP.hookPlayerHighlightEvents = function(player)
+    if player == _MP.LocalPlayer then
         return
     end
-    addPlayerConnection(player, player.CharacterAdded:Connect(function()
+    _MP.addPlayerConnection(player, player.CharacterAdded:Connect(function()
         task.defer(function()
-            if state.Highlight then
-                safeCall("character highlight rebuild", refreshHighlights, true)
+            if _MP.state.Highlight then
+                _MP.safeCall("character highlight rebuild", _MP.refreshHighlights, true)
             end
         end)
     end))
-    addPlayerConnection(player, player:GetPropertyChangedSignal("Team"):Connect(function()
-        if state.Highlight then
-            safeCall("team highlight refresh", refreshHighlights, true)
+    _MP.addPlayerConnection(player, player:GetPropertyChangedSignal("Team"):Connect(function()
+        if _MP.state.Highlight then
+            _MP.safeCall("team highlight refresh", _MP.refreshHighlights, true)
         end
     end))
 end
-addConnection(Players.PlayerAdded:Connect(function(player)
-    hookPlayerHighlightEvents(player)
-    task.defer(updateLocalCanvas)
+_MP.addConnection(_MP.Players.PlayerAdded:Connect(function(player)
+    _MP.hookPlayerHighlightEvents(player)
+    task.defer(_MP.updateLocalCanvas)
 end))
-addConnection(Players.PlayerRemoving:Connect(function(player)
-    disconnectPlayerConnections(player)
-    removeHighlight(player)
-    task.defer(updateLocalCanvas)
+_MP.addConnection(_MP.Players.PlayerRemoving:Connect(function(player)
+    _MP.disconnectPlayerConnections(player)
+    _MP.removeHighlight(player)
+    task.defer(_MP.updateLocalCanvas)
 end))
-for _, player in ipairs(Players:GetPlayers()) do
-    hookPlayerHighlightEvents(player)
+for _, player in ipairs(_MP.Players:GetPlayers()) do
+    _MP.hookPlayerHighlightEvents(player)
 end
-local function isValidAimbotTarget(player)
-    if player == nil or player == LocalPlayer then
+_MP.isValidAimbotTarget = function(player)
+    if player == nil or player == _MP.LocalPlayer then
         return false
     end
     if not player.Parent then
         return false
     end
-    if not isAlive(player) then
+    if not _MP.isAlive(player) then
         return false
     end
-    if LocalPlayer.Team == nil then
+    if _MP.LocalPlayer.Team == nil then
         return true
     end
-    if player.Team == LocalPlayer.Team then
+    if player.Team == _MP.LocalPlayer.Team then
         return false
     end
     return true
 end
-local function hasAimbotLineOfSight(targetPart, camera)
-    if not CONFIG.Aimbot.RequireLineOfSight then
+_MP.hasAimbotLineOfSight = function(targetPart, camera)
+    if not _MP.CONFIG.Aimbot.RequireLineOfSight then
         return true
     end
 
@@ -2000,19 +2002,19 @@ local function hasAimbotLineOfSight(targetPart, camera)
 
     local raycastParams = RaycastParams.new()
     raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-    raycastParams.FilterDescendantsInstances = {Character}
+    raycastParams.FilterDescendantsInstances = {_MP.Character}
     raycastParams.IgnoreWater = true
 
     local result = workspace:Raycast(origin, direction, raycastParams)
     return result == nil or result.Instance:IsDescendantOf(targetPart.Parent)
 end
 
-local function isAimbotTargetAllowed(targetPart, camera)
+_MP.isAimbotTargetAllowed = function(targetPart, camera)
     if not targetPart or not camera then
         return false
     end
 
-    if CONFIG.Aimbot.UseFOV then
+    if _MP.CONFIG.Aimbot.UseFOV then
         local screenPosition, onScreen = camera:WorldToViewportPoint(targetPart.Position)
         if not onScreen then
             return false
@@ -2020,16 +2022,16 @@ local function isAimbotTargetAllowed(targetPart, camera)
 
         local viewportCenter = camera.ViewportSize * 0.5
         local screenOffset = Vector2.new(screenPosition.X, screenPosition.Y) - viewportCenter
-        if screenOffset.Magnitude > CONFIG.Aimbot.FOVRadius then
+        if screenOffset.Magnitude > _MP.CONFIG.Aimbot.FOVRadius then
             return false
         end
     end
 
-    return hasAimbotLineOfSight(targetPart, camera)
+    return _MP.hasAimbotLineOfSight(targetPart, camera)
 end
-local function getValidTargets()
+_MP.getValidTargets = function()
     local targets = {}
-    if not isCharacterReady() then
+    if not _MP.isCharacterReady() then
         return targets
     end
 
@@ -2038,9 +2040,9 @@ local function getValidTargets()
     local screenScores = {}
     local distanceScores = {}
 
-    for _, player in ipairs(Players:GetPlayers()) do
-        if isValidAimbotTarget(player) then
-            local targetPart = getTargetPart(player)
+    for _, player in ipairs(_MP.Players:GetPlayers()) do
+        if _MP.isValidAimbotTarget(player) then
+            local targetPart = _MP.getTargetPart(player)
             local includeTarget = targetPart ~= nil
             local screenScore = math.huge
 
@@ -2051,23 +2053,23 @@ local function getValidTargets()
                     screenScore = offset.Magnitude
                 end
 
-                if CONFIG.Aimbot.UseFOV
-                    and (not onScreen or screenScore > CONFIG.Aimbot.FOVRadius) then
+                if _MP.CONFIG.Aimbot.UseFOV
+                    and (not onScreen or screenScore > _MP.CONFIG.Aimbot.FOVRadius) then
                     includeTarget = false
                 end
 
-                if includeTarget and not hasAimbotLineOfSight(targetPart, camera) then
+                if includeTarget and not _MP.hasAimbotLineOfSight(targetPart, camera) then
                     includeTarget = false
                 end
-            elseif CONFIG.Aimbot.UseFOV then
+            elseif _MP.CONFIG.Aimbot.UseFOV then
                 includeTarget = false
             end
 
             if includeTarget then
                 table.insert(targets, player)
                 screenScores[player] = screenScore
-                distanceScores[player] = targetPart and HumanoidRootPart
-                    and (targetPart.Position - HumanoidRootPart.Position).Magnitude
+                distanceScores[player] = targetPart and _MP.HumanoidRootPart
+                    and (targetPart.Position - _MP.HumanoidRootPart.Position).Magnitude
                     or math.huge
             end
         end
@@ -2076,7 +2078,7 @@ local function getValidTargets()
     table.sort(targets, function(a, b)
         local aPrimary
         local bPrimary
-        if CONFIG.Aimbot.TargetPriority == "DISTANCE" then
+        if _MP.CONFIG.Aimbot.TargetPriority == "DISTANCE" then
             aPrimary = distanceScores[a] or math.huge
             bPrimary = distanceScores[b] or math.huge
         else
@@ -2092,46 +2094,46 @@ local function getValidTargets()
 
     return targets
 end
-local function setCurrentTarget(player)
-    if player and not isValidAimbotTarget(player) then
+_MP.setCurrentTarget = function(player)
+    if player and not _MP.isValidAimbotTarget(player) then
         player = nil
     end
-    state.CurrentTarget = player
+    _MP.state.CurrentTarget = player
     if player then
-        aimLabTarget.Text = "TARGET: " .. player.Name
-        targetStatus.Text = "TARGET: " .. player.Name
-        targetStatus.TextColor3 = CONFIG.UI.Yellow
+        _MP.aimLabTarget.Text = "TARGET: " .. player.Name
+        _MP.targetStatus.Text = "TARGET: " .. player.Name
+        _MP.targetStatus.TextColor3 = _MP.CONFIG.UI.Yellow
     else
-        aimLabTarget.Text = "TARGET: NONE"
-        targetStatus.Text = "TARGET: NONE"
-        targetStatus.TextColor3 = CONFIG.UI.Gray
+        _MP.aimLabTarget.Text = "TARGET: NONE"
+        _MP.targetStatus.Text = "TARGET: NONE"
+        _MP.targetStatus.TextColor3 = _MP.CONFIG.UI.Gray
     end
-    if state.Highlight then
-        refreshHighlights(true)
+    if _MP.state.Highlight then
+        _MP.refreshHighlights(true)
     end
 end
-local function chooseTarget()
-    local targets = getValidTargets()
+_MP.chooseTarget = function()
+    local targets = _MP.getValidTargets()
     if #targets == 0 then
-        state.TargetIndex = 1
-        setCurrentTarget(nil)
+        _MP.state.TargetIndex = 1
+        _MP.setCurrentTarget(nil)
         return
     end
-    if state.TargetIndex < 1 or state.TargetIndex > #targets then
-        state.TargetIndex = 1
+    if _MP.state.TargetIndex < 1 or _MP.state.TargetIndex > #targets then
+        _MP.state.TargetIndex = 1
     end
-    setCurrentTarget(targets[state.TargetIndex])
+    _MP.setCurrentTarget(targets[_MP.state.TargetIndex])
 end
-local function nextTarget()
-    local targets = getValidTargets()
+_MP.nextTarget = function()
+    local targets = _MP.getValidTargets()
     if #targets == 0 then
-        state.TargetIndex = 1
-        setCurrentTarget(nil)
+        _MP.state.TargetIndex = 1
+        _MP.setCurrentTarget(nil)
         return
     end
     local currentPosition = 0
     for index, player in ipairs(targets) do
-        if player == state.CurrentTarget then
+        if player == _MP.state.CurrentTarget then
             currentPosition = index
             break
         end
@@ -2144,84 +2146,84 @@ local function nextTarget()
     if currentPosition > #targets then
         currentPosition = 1
     end
-    state.TargetIndex = currentPosition
-    setCurrentTarget(targets[currentPosition])
+    _MP.state.TargetIndex = currentPosition
+    _MP.setCurrentTarget(targets[currentPosition])
 end
-local aimbotCameraState = nil
-local function refreshAimLabUI()
-    local inStudio = RunService:IsStudio()
-    aimLabStatus.Text = inStudio and "STUDIO MODE • READY" or "STUDIO ONLY • BLOCKED"
-    aimLabStatus.TextColor3 = inStudio and CONFIG.UI.Green or CONFIG.UI.Red
+_MP.aimbotCameraState = nil
+_MP.refreshAimLabUI = function()
+    local inStudio = _MP.RunService:IsStudio()
+    _MP.aimLabStatus.Text = inStudio and "STUDIO MODE • READY" or "STUDIO ONLY • BLOCKED"
+    _MP.aimLabStatus.TextColor3 = inStudio and _MP.CONFIG.UI.Green or _MP.CONFIG.UI.Red
 
-    setButtonState(
-        aimLabMasterButton,
-        state.Aimbot,
-        "AIM ASSIST: " .. (state.Aimbot and "ON" or "OFF")
+    _MP.setButtonState(
+        _MP.aimLabMasterButton,
+        _MP.state.Aimbot,
+        "AIM ASSIST: " .. (_MP.state.Aimbot and "ON" or "OFF")
     )
-    setButtonState(
-        aimLabFOVButton,
-        CONFIG.Aimbot.UseFOV,
-        "FOV FILTER: " .. (CONFIG.Aimbot.UseFOV and "ON" or "OFF")
+    _MP.setButtonState(
+        _MP.aimLabFOVButton,
+        _MP.CONFIG.Aimbot.UseFOV,
+        "FOV FILTER: " .. (_MP.CONFIG.Aimbot.UseFOV and "ON" or "OFF")
     )
-    setButtonState(
-        aimLabPriorityButton,
-        CONFIG.Aimbot.TargetPriority == "SCREEN",
-        "PRIORITY: " .. (CONFIG.Aimbot.TargetPriority == "SCREEN" and "SCREEN CENTER" or "DISTANCE")
+    _MP.setButtonState(
+        _MP.aimLabPriorityButton,
+        _MP.CONFIG.Aimbot.TargetPriority == "SCREEN",
+        "PRIORITY: " .. (_MP.CONFIG.Aimbot.TargetPriority == "SCREEN" and "SCREEN CENTER" or "DISTANCE")
     )
-    setButtonState(
-        aimLabLineOfSightButton,
-        CONFIG.Aimbot.RequireLineOfSight,
-        "LINE OF SIGHT: " .. (CONFIG.Aimbot.RequireLineOfSight and "ON" or "OFF")
+    _MP.setButtonState(
+        _MP.aimLabLineOfSightButton,
+        _MP.CONFIG.Aimbot.RequireLineOfSight,
+        "LINE OF SIGHT: " .. (_MP.CONFIG.Aimbot.RequireLineOfSight and "ON" or "OFF")
     )
-    setButtonState(
-        aimLabRingButton,
-        CONFIG.Aimbot.ShowFOV,
-        "FOV RING: " .. (CONFIG.Aimbot.ShowFOV and "ON" or "OFF")
+    _MP.setButtonState(
+        _MP.aimLabRingButton,
+        _MP.CONFIG.Aimbot.ShowFOV,
+        "FOV RING: " .. (_MP.CONFIG.Aimbot.ShowFOV and "ON" or "OFF")
     )
 
-    aimLabSmoothnessLabel.Text = string.format(
+    _MP.aimLabSmoothnessLabel.Text = string.format(
         "SMOOTHNESS: %d%%",
-        math.floor(CONFIG.Aimbot.Smoothness * 100 + 0.5)
+        math.floor(_MP.CONFIG.Aimbot.Smoothness * 100 + 0.5)
     )
-    aimLabFOVLabel.Text = "FOV RADIUS: " .. tostring(CONFIG.Aimbot.FOVRadius) .. " PX"
+    _MP.aimLabFOVLabel.Text = "FOV RADIUS: " .. tostring(_MP.CONFIG.Aimbot.FOVRadius) .. " PX"
 
-    local diameter = CONFIG.Aimbot.FOVRadius * 2
-    aimLabFOVCircle.Size = UDim2.fromOffset(diameter, diameter)
-    aimLabFOVCircle.Visible = state.Aimbot and CONFIG.Aimbot.ShowFOV
+    local diameter = _MP.CONFIG.Aimbot.FOVRadius * 2
+    _MP.aimLabFOVCircle.Size = UDim2.fromOffset(diameter, diameter)
+    _MP.aimLabFOVCircle.Visible = _MP.state.Aimbot and _MP.CONFIG.Aimbot.ShowFOV
 end
 
-local function updateAimLabFOVPosition()
+_MP.updateAimLabFOVPosition = function()
     local camera = workspace.CurrentCamera
-    if not state.Aimbot or not CONFIG.Aimbot.ShowFOV or not camera then
-        aimLabFOVCircle.Visible = false
+    if not _MP.state.Aimbot or not _MP.CONFIG.Aimbot.ShowFOV or not camera then
+        _MP.aimLabFOVCircle.Visible = false
         return
     end
 
-    aimLabFOVCircle.Visible = true
-    aimLabFOVCircle.Position = UDim2.fromOffset(
+    _MP.aimLabFOVCircle.Visible = true
+    _MP.aimLabFOVCircle.Position = UDim2.fromOffset(
         camera.ViewportSize.X * 0.5,
         camera.ViewportSize.Y * 0.5
     )
 end
 
-local function createAimLabControlConnection(button, label, callback)
-    addConnection(button.MouseButton1Click:Connect(function()
-        safeCall(label, callback)
-        refreshAimLabUI()
-        if state.Aimbot then
-            chooseTarget()
+_MP.createAimLabControlConnection = function(button, label, callback)
+    _MP.addConnection(button.MouseButton1Click:Connect(function()
+        _MP.safeCall(label, callback)
+        _MP.refreshAimLabUI()
+        if _MP.state.Aimbot then
+            _MP.chooseTarget()
         end
     end))
 end
 
 
-local function restoreAimbotCamera()
-    if not aimbotCameraState then
+_MP.restoreAimbotCamera = function()
+    if not _MP.aimbotCameraState then
         return
     end
 
-    local savedState = aimbotCameraState
-    aimbotCameraState = nil
+    local savedState = _MP.aimbotCameraState
+    _MP.aimbotCameraState = nil
 
     local camera = savedState.Camera
     if camera and camera.Parent then
@@ -2232,15 +2234,15 @@ local function restoreAimbotCamera()
     end
 end
 
-local function takeAimbotCamera()
+_MP.takeAimbotCamera = function()
     local camera = workspace.CurrentCamera
     if not camera then
         return false
     end
 
-    if not aimbotCameraState or aimbotCameraState.Camera ~= camera then
-        restoreAimbotCamera()
-        aimbotCameraState = {
+    if not _MP.aimbotCameraState or _MP.aimbotCameraState.Camera ~= camera then
+        _MP.restoreAimbotCamera()
+        _MP.aimbotCameraState = {
             Camera = camera,
             CameraType = camera.CameraType,
             CameraSubject = camera.CameraSubject,
@@ -2251,81 +2253,81 @@ local function takeAimbotCamera()
     return true
 end
 
-local function setAimbot(enabled)
-    if enabled and not RunService:IsStudio() then
-        state.Aimbot = false
-        setCurrentTarget(nil)
-        setButtonState(aimbotButton, false, "Aimbot: OFF")
+_MP.setAimbot = function(enabled)
+    if enabled and not _MP.RunService:IsStudio() then
+        _MP.state.Aimbot = false
+        _MP.setCurrentTarget(nil)
+        _MP.setButtonState(_MP.aimbotButton, false, "Aimbot: OFF")
         warn("[MegaPanel] Funkcja testowego celowania jest dostępna wyłącznie w Roblox Studio.")
-        refreshAimLabUI()
+        _MP.refreshAimLabUI()
         return
     end
 
-    state.Aimbot = enabled
+    _MP.state.Aimbot = enabled
     if enabled then
-        state.TargetIndex = 1
-        chooseTarget()
+        _MP.state.TargetIndex = 1
+        _MP.chooseTarget()
     else
-        setCurrentTarget(nil)
-        restoreAimbotCamera()
+        _MP.setCurrentTarget(nil)
+        _MP.restoreAimbotCamera()
     end
 
-    setButtonState(
-        aimbotButton,
+    _MP.setButtonState(
+        _MP.aimbotButton,
         enabled,
         "Aimbot: " .. (enabled and "ON" or "OFF")
     )
-    refreshAimLabUI()
+    _MP.refreshAimLabUI()
     if not enabled then
-        aimLabFOVCircle.Visible = false
+        _MP.aimLabFOVCircle.Visible = false
     end
 end
 
-local function updateAimbot(deltaTime)
-    if not state.Aimbot then
+_MP.updateAimbot = function(deltaTime)
+    if not _MP.state.Aimbot then
         return
     end
 
-    if not RunService:IsStudio() then
-        setAimbot(false)
+    if not _MP.RunService:IsStudio() then
+        _MP.setAimbot(false)
         return
     end
 
-    if not isCharacterReady() or UserInputService:GetFocusedTextBox() then
-        restoreAimbotCamera()
+    if not _MP.isCharacterReady() or _MP.UserInputService:GetFocusedTextBox() then
+        _MP.restoreAimbotCamera()
         return
     end
 
-    local target = state.CurrentTarget
-    if not isValidAimbotTarget(target) then
-        chooseTarget()
-        target = state.CurrentTarget
+    local target = _MP.state.CurrentTarget
+    if not _MP.isValidAimbotTarget(target) then
+        _MP.chooseTarget()
+        target = _MP.state.CurrentTarget
     end
 
     if not target then
-        restoreAimbotCamera()
+        _MP.restoreAimbotCamera()
         return
     end
 
-    local targetPart = getTargetPart(target)
+    local targetPart = _MP.getTargetPart(target)
     local camera = workspace.CurrentCamera
     if not camera then
-        restoreAimbotCamera()
+        _MP.restoreAimbotCamera()
         return
     end
 
-    if not targetPart or not isAimbotTargetAllowed(targetPart, camera) then
-        chooseTarget()
-        target = state.CurrentTarget
-        targetPart = target and getTargetPart(target) or nil
+    if not targetPart or not _MP.isAimbotTargetAllowed(targetPart, camera) then
+        _MP.chooseTarget()
+        target = _MP.state.CurrentTarget
+        targetPart = target and _MP.getTargetPart(target) or nil
     end
 
     if not target or not targetPart then
-        restoreAimbotCamera()
+        _MP.restoreAimbotCamera()
         return
     end
 
-    if not takeAimbotCamera() then
+    if not _MP.takeAimbotCamera() then
         return
     end
 
@@ -2337,84 +2339,84 @@ local function updateAimbot(deltaTime)
 
     local desired = CFrame.lookAt(origin, targetPart.Position)
     local dt = math.max(deltaTime or (1 / 60), 0)
-    local baseAlpha = math.clamp(CONFIG.Aimbot.Smoothness, 0.01, 1)
+    local baseAlpha = math.clamp(_MP.CONFIG.Aimbot.Smoothness, 0.01, 1)
     local alpha = 1 - math.pow(1 - baseAlpha, dt * 60)
     camera.CFrame = camera.CFrame:Lerp(desired, alpha)
 end
-addConnection(aimbotButton.MouseButton1Click:Connect(function()
-    safeCall("toggle Aimbot", function()
-        setAimbot(not state.Aimbot)
+_MP.addConnection(_MP.aimbotButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle Aimbot", function()
+        _MP.setAimbot(not _MP.state.Aimbot)
     end)
 end))
-addConnection(aimLabButton.MouseButton1Click:Connect(function()
-    togglePanel(aimLabFrame)
+_MP.addConnection(_MP.aimLabButton.MouseButton1Click:Connect(function()
+    _MP.togglePanel(_MP.aimLabFrame)
 end))
-addConnection(aimLabCloseButton.MouseButton1Click:Connect(function()
-    togglePanel(aimLabFrame)
+_MP.addConnection(_MP.aimLabCloseButton.MouseButton1Click:Connect(function()
+    _MP.togglePanel(_MP.aimLabFrame)
 end))
-addConnection(aimLabMasterButton.MouseButton1Click:Connect(function()
-    setAimbot(not state.Aimbot)
+_MP.addConnection(_MP.aimLabMasterButton.MouseButton1Click:Connect(function()
+    _MP.setAimbot(not _MP.state.Aimbot)
 end))
-createAimLabControlConnection(aimLabFOVButton, "Aim Lab FOV filter", function()
-    CONFIG.Aimbot.UseFOV = not CONFIG.Aimbot.UseFOV
+_MP.createAimLabControlConnection(_MP.aimLabFOVButton, "Aim Lab FOV filter", function()
+    _MP.CONFIG.Aimbot.UseFOV = not _MP.CONFIG.Aimbot.UseFOV
 end)
-createAimLabControlConnection(aimLabPriorityButton, "Aim Lab target priority", function()
-    CONFIG.Aimbot.TargetPriority = CONFIG.Aimbot.TargetPriority == "SCREEN" and "DISTANCE" or "SCREEN"
+_MP.createAimLabControlConnection(_MP.aimLabPriorityButton, "Aim Lab target priority", function()
+    _MP.CONFIG.Aimbot.TargetPriority = _MP.CONFIG.Aimbot.TargetPriority == "SCREEN" and "DISTANCE" or "SCREEN"
 end)
-createAimLabControlConnection(aimLabLineOfSightButton, "Aim Lab line of sight", function()
-    CONFIG.Aimbot.RequireLineOfSight = not CONFIG.Aimbot.RequireLineOfSight
+_MP.createAimLabControlConnection(_MP.aimLabLineOfSightButton, "Aim Lab line of sight", function()
+    _MP.CONFIG.Aimbot.RequireLineOfSight = not _MP.CONFIG.Aimbot.RequireLineOfSight
 end)
-createAimLabControlConnection(aimLabRingButton, "Aim Lab FOV ring", function()
-    CONFIG.Aimbot.ShowFOV = not CONFIG.Aimbot.ShowFOV
+_MP.createAimLabControlConnection(_MP.aimLabRingButton, "Aim Lab FOV ring", function()
+    _MP.CONFIG.Aimbot.ShowFOV = not _MP.CONFIG.Aimbot.ShowFOV
 end)
-addConnection(aimLabSmoothnessDown.MouseButton1Click:Connect(function()
-    CONFIG.Aimbot.Smoothness = math.clamp(
-        math.floor((CONFIG.Aimbot.Smoothness - CONFIG.Aimbot.SmoothnessStep) * 100 + 0.5) / 100,
-        CONFIG.Aimbot.MinSmoothness,
-        CONFIG.Aimbot.MaxSmoothness
+_MP.addConnection(_MP.aimLabSmoothnessDown.MouseButton1Click:Connect(function()
+    _MP.CONFIG.Aimbot.Smoothness = math.clamp(
+        math.floor((_MP.CONFIG.Aimbot.Smoothness - _MP.CONFIG.Aimbot.SmoothnessStep) * 100 + 0.5) / 100,
+        _MP.CONFIG.Aimbot.MinSmoothness,
+        _MP.CONFIG.Aimbot.MaxSmoothness
     )
-    refreshAimLabUI()
+    _MP.refreshAimLabUI()
 end))
-addConnection(aimLabSmoothnessUp.MouseButton1Click:Connect(function()
-    CONFIG.Aimbot.Smoothness = math.clamp(
-        math.floor((CONFIG.Aimbot.Smoothness + CONFIG.Aimbot.SmoothnessStep) * 100 + 0.5) / 100,
-        CONFIG.Aimbot.MinSmoothness,
-        CONFIG.Aimbot.MaxSmoothness
+_MP.addConnection(_MP.aimLabSmoothnessUp.MouseButton1Click:Connect(function()
+    _MP.CONFIG.Aimbot.Smoothness = math.clamp(
+        math.floor((_MP.CONFIG.Aimbot.Smoothness + _MP.CONFIG.Aimbot.SmoothnessStep) * 100 + 0.5) / 100,
+        _MP.CONFIG.Aimbot.MinSmoothness,
+        _MP.CONFIG.Aimbot.MaxSmoothness
     )
-    refreshAimLabUI()
+    _MP.refreshAimLabUI()
 end))
-addConnection(aimLabFOVDown.MouseButton1Click:Connect(function()
-    CONFIG.Aimbot.FOVRadius = math.clamp(
-        CONFIG.Aimbot.FOVRadius - CONFIG.Aimbot.FOVStep,
-        CONFIG.Aimbot.MinFOVRadius,
-        CONFIG.Aimbot.MaxFOVRadius
+_MP.addConnection(_MP.aimLabFOVDown.MouseButton1Click:Connect(function()
+    _MP.CONFIG.Aimbot.FOVRadius = math.clamp(
+        _MP.CONFIG.Aimbot.FOVRadius - _MP.CONFIG.Aimbot.FOVStep,
+        _MP.CONFIG.Aimbot.MinFOVRadius,
+        _MP.CONFIG.Aimbot.MaxFOVRadius
     )
-    refreshAimLabUI()
-    if state.Aimbot then
-        chooseTarget()
+    _MP.refreshAimLabUI()
+    if _MP.state.Aimbot then
+        _MP.chooseTarget()
     end
 end))
-addConnection(aimLabFOVUp.MouseButton1Click:Connect(function()
-    CONFIG.Aimbot.FOVRadius = math.clamp(
-        CONFIG.Aimbot.FOVRadius + CONFIG.Aimbot.FOVStep,
-        CONFIG.Aimbot.MinFOVRadius,
-        CONFIG.Aimbot.MaxFOVRadius
+_MP.addConnection(_MP.aimLabFOVUp.MouseButton1Click:Connect(function()
+    _MP.CONFIG.Aimbot.FOVRadius = math.clamp(
+        _MP.CONFIG.Aimbot.FOVRadius + _MP.CONFIG.Aimbot.FOVStep,
+        _MP.CONFIG.Aimbot.MinFOVRadius,
+        _MP.CONFIG.Aimbot.MaxFOVRadius
     )
-    refreshAimLabUI()
-    if state.Aimbot then
-        chooseTarget()
+    _MP.refreshAimLabUI()
+    if _MP.state.Aimbot then
+        _MP.chooseTarget()
     end
 end))
-refreshAimLabUI()
-local function createPlayerTPButton(player)
-    if player == LocalPlayer then
+_MP.refreshAimLabUI()
+_MP.createPlayerTPButton = function(player)
+    if player == _MP.LocalPlayer then
         return
     end
     local button = Instance.new("TextButton")
     button.Name = "TP_" .. tostring(player.UserId)
     button.LayoutOrder = player.UserId
     button.Size = UDim2.new(1, -8, 0, 36)
-    button.BackgroundColor3 = CONFIG.UI.Button
+    button.BackgroundColor3 = _MP.CONFIG.UI.Button
     button.BorderSizePixel = 0
     button.AutoButtonColor = false
     button.Text = player.Name
@@ -2423,18 +2425,18 @@ local function createPlayerTPButton(player)
     button.Font = Enum.Font.GothamBold
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.ZIndex = 852
-    button.Parent = playerTPScroll
-    addCorner(button, 7)
-    addStroke(button, Color3.fromRGB(255, 255, 255), 0.72, 1)
-    addInstanceConnection(button, button.MouseEnter:Connect(function()
-        button.BackgroundColor3 = CONFIG.UI.ButtonHover
+    button.Parent = _MP.playerTPScroll
+    _MP.addCorner(button, 7)
+    _MP.addStroke(button, Color3.fromRGB(255, 255, 255), 0.72, 1)
+    _MP.addInstanceConnection(button, button.MouseEnter:Connect(function()
+        button.BackgroundColor3 = _MP.CONFIG.UI.ButtonHover
     end))
-    addInstanceConnection(button, button.MouseLeave:Connect(function()
-        button.BackgroundColor3 = CONFIG.UI.Button
+    _MP.addInstanceConnection(button, button.MouseLeave:Connect(function()
+        button.BackgroundColor3 = _MP.CONFIG.UI.Button
     end))
-    addInstanceConnection(button, button.MouseButton1Click:Connect(function()
-        safeCall("teleport to " .. player.Name, function()
-            if not isCharacterReady() then
+    _MP.addInstanceConnection(button, button.MouseButton1Click:Connect(function()
+        _MP.safeCall("teleport to " .. player.Name, function()
+            if not _MP.isCharacterReady() then
                 return
             end
             local targetCharacter = player.Character
@@ -2445,121 +2447,121 @@ local function createPlayerTPButton(player)
             if not targetRoot then
                 return
             end
-            if not consumeTeleportCooldown() then
+            if not _MP.consumeTeleportCooldown() then
                 return
             end
-            HumanoidRootPart.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
+            _MP.HumanoidRootPart.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
         end)
     end))
 end
-local function updatePlayerTPList()
-    for _, child in ipairs(playerTPScroll:GetChildren()) do
+_MP.updatePlayerTPList = function()
+    for _, child in ipairs(_MP.playerTPScroll:GetChildren()) do
         if child:IsA("TextButton") then
-            disconnectInstanceConnections(child)
+            _MP.disconnectInstanceConnections(child)
             child:Destroy()
         end
     end
-    for _, player in ipairs(Players:GetPlayers()) do
-        createPlayerTPButton(player)
+    for _, player in ipairs(_MP.Players:GetPlayers()) do
+        _MP.createPlayerTPButton(player)
     end
-    playerTPScroll.CanvasSize = UDim2.fromOffset(0, playerTPLayout.AbsoluteContentSize.Y + 16)
+    _MP.playerTPScroll.CanvasSize = UDim2.fromOffset(0, _MP.playerTPLayout.AbsoluteContentSize.Y + 16)
 end
-addConnection(playerTPLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    playerTPScroll.CanvasSize = UDim2.fromOffset(0, playerTPLayout.AbsoluteContentSize.Y + 16)
+_MP.addConnection(_MP.playerTPLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    _MP.playerTPScroll.CanvasSize = UDim2.fromOffset(0, _MP.playerTPLayout.AbsoluteContentSize.Y + 16)
 end))
-addConnection(Players.PlayerAdded:Connect(function()
-    task.defer(updatePlayerTPList)
+_MP.addConnection(_MP.Players.PlayerAdded:Connect(function()
+    task.defer(_MP.updatePlayerTPList)
 end))
-addConnection(Players.PlayerRemoving:Connect(function()
-    task.defer(updatePlayerTPList)
+_MP.addConnection(_MP.Players.PlayerRemoving:Connect(function()
+    task.defer(_MP.updatePlayerTPList)
 end))
-updatePlayerTPList()
-addConnection(playerTPButton.MouseButton1Click:Connect(function()
-    togglePanel(playerTPFrame)
+_MP.updatePlayerTPList()
+_MP.addConnection(_MP.playerTPButton.MouseButton1Click:Connect(function()
+    _MP.togglePanel(_MP.playerTPFrame)
 end))
-addConnection(localPlayerButton.MouseButton1Click:Connect(function()
-    togglePanel(localFrame)
+_MP.addConnection(_MP.localPlayerButton.MouseButton1Click:Connect(function()
+    _MP.togglePanel(_MP.localFrame)
 end))
-local mouse = LocalPlayer:GetMouse()
-local function mouseIsOverOurGui()
-    local guiObjects = PlayerGui:GetGuiObjectsAtPosition(mouse.X, mouse.Y)
+_MP.mouse = _MP.LocalPlayer:GetMouse()
+_MP.mouseIsOverOurGui = function()
+    local guiObjects = _MP.PlayerGui:GetGuiObjectsAtPosition(_MP.mouse.X, _MP.mouse.Y)
     for _, object in ipairs(guiObjects) do
-        if object:IsDescendantOf(gui) then
+        if object:IsDescendantOf(_MP.gui) then
             return true
         end
     end
     return false
 end
-local function doClickTP()
-    if not state.ClickTP or not isCharacterReady() then
+_MP.doClickTP = function()
+    if not _MP.state.ClickTP or not _MP.isCharacterReady() then
         return
     end
-    if mouseIsOverOurGui() then
+    if _MP.mouseIsOverOurGui() then
         return
     end
-    if not mouse.Hit or not consumeTeleportCooldown() then
+    if not _MP.mouse.Hit or not _MP.consumeTeleportCooldown() then
         return
     end
-    safeCall("Click TP", function()
-        HumanoidRootPart.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+    _MP.safeCall("Click TP", function()
+        _MP.HumanoidRootPart.CFrame = CFrame.new(_MP.mouse.Hit.Position + Vector3.new(0, 3, 0))
     end)
 end
-addConnection(mouse.Button1Down:Connect(function()
-    doClickTP()
+_MP.addConnection(_MP.mouse.Button1Down:Connect(function()
+    _MP.doClickTP()
 end))
-local function setClickTP(enabled)
-    state.ClickTP = enabled
-    setButtonState(clickTPButton, enabled, "Click TP: " .. (enabled and "ON" or "OFF"))
+_MP.setClickTP = function(enabled)
+    _MP.state.ClickTP = enabled
+    _MP.setButtonState(_MP.clickTPButton, enabled, "Click TP: " .. (enabled and "ON" or "OFF"))
 end
-addConnection(clickTPButton.MouseButton1Click:Connect(function()
-    safeCall("toggle Click TP", function()
-        setClickTP(not state.ClickTP)
+_MP.addConnection(_MP.clickTPButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle Click TP", function()
+        _MP.setClickTP(not _MP.state.ClickTP)
     end)
 end))
-local antiAFKConnection
-local function stopAntiAFK()
-    state.AntiAFK = false
-    if antiAFKConnection then
-        disconnectConnection(antiAFKConnection)
-        antiAFKConnection = nil
+_MP.antiAFKConnection
+_MP.stopAntiAFK = function()
+    _MP.state.AntiAFK = false
+    if _MP.antiAFKConnection then
+        _MP.disconnectConnection(_MP.antiAFKConnection)
+        _MP.antiAFKConnection = nil
     end
-    setButtonState(antiAFKButton, false, "AFK Alert: OFF")
+    _MP.setButtonState(_MP.antiAFKButton, false, "AFK Alert: OFF")
 end
-local function startAntiAFK()
-    if antiAFKConnection then
-        disconnectConnection(antiAFKConnection)
-        antiAFKConnection = nil
+_MP.startAntiAFK = function()
+    if _MP.antiAFKConnection then
+        _MP.disconnectConnection(_MP.antiAFKConnection)
+        _MP.antiAFKConnection = nil
     end
-    state.AntiAFK = true
-    antiAFKConnection = LocalPlayer.Idled:Connect(function(idleTime)
-        if not state.AntiAFK or destroyed then
+    _MP.state.AntiAFK = true
+    _MP.antiAFKConnection = _MP.LocalPlayer.Idled:Connect(function(idleTime)
+        if not _MP.state.AntiAFK or _MP.destroyed then
             return
         end
         warn(("[MegaPanel V14] AFK detected after %.0f seconds. Roblox may disconnect idle players automatically.")
             :format(idleTime or 0))
-        stopAntiAFK()
+        _MP.stopAntiAFK()
     end)
-    addConnection(antiAFKConnection)
-    setButtonState(antiAFKButton, true, "AFK Alert: ON")
+    _MP.addConnection(_MP.antiAFKConnection)
+    _MP.setButtonState(_MP.antiAFKButton, true, "AFK Alert: ON")
 end
-local function setAntiAFK(enabled)
+_MP.setAntiAFK = function(enabled)
     if enabled then
-        startAntiAFK()
+        _MP.startAntiAFK()
     else
-        stopAntiAFK()
+        _MP.stopAntiAFK()
     end
 end
-addConnection(antiAFKButton.MouseButton1Click:Connect(function()
-    safeCall("toggle AFK Alert", function()
-        setAntiAFK(not state.AntiAFK)
+_MP.addConnection(_MP.antiAFKButton.MouseButton1Click:Connect(function()
+    _MP.safeCall("toggle AFK Alert", function()
+        _MP.setAntiAFK(not _MP.state.AntiAFK)
     end)
 end))
-local function makeDraggable(handle, target)
+_MP.makeDraggable = function(handle, target)
     local dragging = false
     local dragStart
     local startPosition
     local activeInput
-    addConnection(handle.InputBegan:Connect(function(input)
+    _MP.addConnection(handle.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.MouseButton1
             and input.UserInputType ~= Enum.UserInputType.Touch then
             return
@@ -2573,19 +2575,19 @@ local function makeDraggable(handle, target)
             if input.UserInputState == Enum.UserInputState.End then
                 dragging = false
                 activeInput = nil
-                disconnectConnection(changedConnection)
+                _MP.disconnectConnection(changedConnection)
                 changedConnection = nil
             end
         end)
-        addConnection(changedConnection)
+        _MP.addConnection(changedConnection)
     end))
-    addConnection(handle.InputChanged:Connect(function(input)
+    _MP.addConnection(handle.InputChanged:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseMovement
             or input.UserInputType == Enum.UserInputType.Touch then
             activeInput = input
         end
     end))
-    addConnection(UserInputService.InputChanged:Connect(function(input)
+    _MP.addConnection(_MP.UserInputService.InputChanged:Connect(function(input)
         if not dragging or input ~= activeInput then
             return
         end
@@ -2598,342 +2600,342 @@ local function makeDraggable(handle, target)
         )
     end))
 end
-makeDraggable(title, mainFrame)
-makeDraggable(localTitle, localFrame)
-makeDraggable(playerTPTitle, playerTPFrame)
-makeDraggable(aimLabTitle, aimLabFrame)
-local function setupMovementWatchers()
-    if not Humanoid then
+_MP.makeDraggable(_MP.title, _MP.mainFrame)
+_MP.makeDraggable(_MP.localTitle, _MP.localFrame)
+_MP.makeDraggable(_MP.playerTPTitle, _MP.playerTPFrame)
+_MP.makeDraggable(_MP.aimLabTitle, _MP.aimLabFrame)
+_MP.setupMovementWatchers = function()
+    if not _MP.Humanoid then
         return
     end
-    if walkSpeedChangedConnection then
-        disconnectConnection(walkSpeedChangedConnection)
+    if _MP.walkSpeedChangedConnection then
+        _MP.disconnectConnection(_MP.walkSpeedChangedConnection)
     end
-    if jumpPowerChangedConnection then
-        disconnectConnection(jumpPowerChangedConnection)
+    if _MP.jumpPowerChangedConnection then
+        _MP.disconnectConnection(_MP.jumpPowerChangedConnection)
     end
-    walkSpeedChangedConnection = Humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
-        if not state.WalkSpeedEnabled and Humanoid and Humanoid.Parent then
-            gameWalkSpeed = Humanoid.WalkSpeed
+    _MP.walkSpeedChangedConnection = _MP.Humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+        if not _MP.state.WalkSpeedEnabled and _MP.Humanoid and _MP.Humanoid.Parent then
+            _MP.gameWalkSpeed = _MP.Humanoid.WalkSpeed
         end
     end)
-    jumpPowerChangedConnection = Humanoid:GetPropertyChangedSignal("JumpPower"):Connect(function()
-        if not state.JumpPowerEnabled and Humanoid and Humanoid.Parent then
-            gameJumpPower = Humanoid.JumpPower
+    _MP.jumpPowerChangedConnection = _MP.Humanoid:GetPropertyChangedSignal("JumpPower"):Connect(function()
+        if not _MP.state.JumpPowerEnabled and _MP.Humanoid and _MP.Humanoid.Parent then
+            _MP.gameJumpPower = _MP.Humanoid.JumpPower
         end
     end)
-    addConnection(walkSpeedChangedConnection)
-    addConnection(jumpPowerChangedConnection)
+    _MP.addConnection(_MP.walkSpeedChangedConnection)
+    _MP.addConnection(_MP.jumpPowerChangedConnection)
 end
-local function setupCharacter(newCharacter)
-    if state.Flying then
-        destroyFlyControllers()
+_MP.setupCharacter = function(newCharacter)
+    if _MP.state.Flying then
+        _MP.destroyFlyControllers()
     end
-    if not newCharacter or destroyed then
+    if not newCharacter or _MP.destroyed then
         return false
     end
     local newHumanoid = newCharacter:FindFirstChildOfClass("Humanoid")
-        or newCharacter:WaitForChild("Humanoid", CONFIG.Character.PartTimeout)
+        or newCharacter:WaitForChild("Humanoid", _MP.CONFIG.Character.PartTimeout)
     local newRootPart = newCharacter:FindFirstChild("HumanoidRootPart")
-        or newCharacter:WaitForChild("HumanoidRootPart", CONFIG.Character.PartTimeout)
-    if destroyed or LocalPlayer.Character ~= newCharacter or not newHumanoid or not newRootPart then
+        or newCharacter:WaitForChild("HumanoidRootPart", _MP.CONFIG.Character.PartTimeout)
+    if _MP.destroyed or _MP.LocalPlayer.Character ~= newCharacter or not newHumanoid or not newRootPart then
         warn("[MegaPanel V14] Character setup skipped because the Humanoid or HumanoidRootPart was unavailable.")
         return false
     end
-    Character = newCharacter
-    Humanoid = newHumanoid
-    HumanoidRootPart = newRootPart
-    gameWalkSpeed = Humanoid.WalkSpeed
-    gameJumpPower = Humanoid.JumpPower
-    gameUseJumpPower = Humanoid.UseJumpPower
-    if state.WalkSpeedEnabled then
-        Humanoid.WalkSpeed = state.WalkSpeed
+    _MP.Character = newCharacter
+    _MP.Humanoid = newHumanoid
+    _MP.HumanoidRootPart = newRootPart
+    _MP.gameWalkSpeed = _MP.Humanoid.WalkSpeed
+    _MP.gameJumpPower = _MP.Humanoid.JumpPower
+    _MP.gameUseJumpPower = _MP.Humanoid.UseJumpPower
+    if _MP.state.WalkSpeedEnabled then
+        _MP.Humanoid.WalkSpeed = _MP.state.WalkSpeed
     end
-    if state.JumpPowerEnabled then
-        Humanoid.UseJumpPower = true
-        Humanoid.JumpPower = state.JumpPower
+    if _MP.state.JumpPowerEnabled then
+        _MP.Humanoid.UseJumpPower = true
+        _MP.Humanoid.JumpPower = _MP.state.JumpPower
     end
-    if state.Noclip then
-        table.clear(noclipOriginal)
-        applyNoclipToCharacter()
+    if _MP.state.Noclip then
+        table.clear(_MP.noclipOriginal)
+        _MP.applyNoclipToCharacter()
     end
-    if humanoidDiedConnection then
-        disconnectConnection(humanoidDiedConnection)
+    if _MP.humanoidDiedConnection then
+        _MP.disconnectConnection(_MP.humanoidDiedConnection)
     end
-    humanoidDiedConnection = Humanoid.Died:Connect(function()
-        if state.Flying then
-            stopFlying()
+    _MP.humanoidDiedConnection = _MP.Humanoid.Died:Connect(function()
+        if _MP.state.Flying then
+            _MP.stopFlying()
         end
     end)
-    addConnection(humanoidDiedConnection)
+    _MP.addConnection(_MP.humanoidDiedConnection)
     task.defer(function()
-        if state.Highlight then
-            safeCall("post-respawn highlight refresh", refreshHighlights)
+        if _MP.state.Highlight then
+            _MP.safeCall("post-respawn highlight refresh", _MP.refreshHighlights)
         end
     end)
     return true
 end
-addConnection(LocalPlayer.CharacterAdded:Connect(function(newCharacter)
-    safeCall("CharacterAdded setup", function()
-        local shouldFlyAgain = state.Flying
-        local shouldNoclipAgain = state.Noclip
-        if state.Flying then
-            stopFlying()
+_MP.addConnection(_MP.LocalPlayer.CharacterAdded:Connect(function(newCharacter)
+    _MP.safeCall("CharacterAdded setup", function()
+        local shouldFlyAgain = _MP.state.Flying
+        local shouldNoclipAgain = _MP.state.Noclip
+        if _MP.state.Flying then
+            _MP.stopFlying()
         end
-        table.clear(noclipOriginal)
-        if not setupCharacter(newCharacter) then
+        table.clear(_MP.noclipOriginal)
+        if not _MP.setupCharacter(newCharacter) then
             return
         end
-        setupMovementWatchers()
+        _MP.setupMovementWatchers()
         if shouldNoclipAgain then
-            state.Noclip = true
-            setButtonState(noclipButton, true, "Noclip: ON")
-            applyNoclipToCharacter()
+            _MP.state.Noclip = true
+            _MP.setButtonState(_MP.noclipButton, true, "Noclip: ON")
+            _MP.applyNoclipToCharacter()
         end
         if shouldFlyAgain then
             task.defer(function()
-                if isCharacterReady() then
-                    startFlying()
+                if _MP.isCharacterReady() then
+                    _MP.startFlying()
                 end
             end)
         end
     end)
 end))
-addConnection(LocalPlayer.CharacterRemoving:Connect(function(oldCharacter)
-    if oldCharacter ~= Character then
+_MP.addConnection(_MP.LocalPlayer.CharacterRemoving:Connect(function(oldCharacter)
+    if oldCharacter ~= _MP.Character then
         return
     end
-    destroyFlyControllers()
-    table.clear(noclipOriginal)
-    if humanoidDiedConnection then
-        disconnectConnection(humanoidDiedConnection)
-        humanoidDiedConnection = nil
+    _MP.destroyFlyControllers()
+    table.clear(_MP.noclipOriginal)
+    if _MP.humanoidDiedConnection then
+        _MP.disconnectConnection(_MP.humanoidDiedConnection)
+        _MP.humanoidDiedConnection = nil
     end
-    Character = nil
-    Humanoid = nil
-    HumanoidRootPart = nil
+    _MP.Character = nil
+    _MP.Humanoid = nil
+    _MP.HumanoidRootPart = nil
 end))
-local lastNoclipUpdate = 0
-local fpsFrames = 0
-local fpsTimer = 0
-local pingTimer = 0
-RunService:BindToRenderStep(
+_MP.lastNoclipUpdate = 0
+_MP.fpsFrames = 0
+_MP.fpsTimer = 0
+_MP.pingTimer = 0
+_MP.RunService:BindToRenderStep(
     "MegaPanelV13_Render",
     Enum.RenderPriority.Camera.Value + 1,
     function(deltaTime)
-        if not gui.Parent then
+        if not _MP.gui.Parent then
             return
         end
-        fpsFrames += 1
-        fpsTimer += deltaTime
-        pingTimer += deltaTime
-        if fpsTimer >= 0.5 then
-            local fpsValue = math.floor((fpsFrames / fpsTimer) + 0.5)
-            fpsFrames = 0
-            fpsTimer = 0
-            fpsLabel.Text = "FPS: " .. fpsValue
+        _MP.fpsFrames += 1
+        _MP.fpsTimer += deltaTime
+        _MP.pingTimer += deltaTime
+        if _MP.fpsTimer >= 0.5 then
+            local fpsValue = math.floor((_MP.fpsFrames / _MP.fpsTimer) + 0.5)
+            _MP.fpsFrames = 0
+            _MP.fpsTimer = 0
+            _MP.fpsLabel.Text = "FPS: " .. fpsValue
         end
-        if pingTimer >= 0.5 then
-            pingTimer = 0
-            safeCall("update Ping", function()
-                local ping = LocalPlayer:GetNetworkPing()
+        if _MP.pingTimer >= 0.5 then
+            _MP.pingTimer = 0
+            _MP.safeCall("update Ping", function()
+                local ping = _MP.LocalPlayer:GetNetworkPing()
                 if typeof(ping) == "number" then
                     local pingMS = math.floor(ping * 1000 + 0.5)
-                    pingLabel.Text = "PING: " .. pingMS .. " ms"
+                    _MP.pingLabel.Text = "PING: " .. pingMS .. " ms"
                 end
             end)
         end
-        updateFly()
-        updateAimLabFOVPosition()
-        updateAimbot(deltaTime)
-        if state.Highlight then
-            refreshHighlights(false)
-            updateHighlightInfo(false)
+        _MP.updateFly()
+        _MP.updateAimLabFOVPosition()
+        _MP.updateAimbot(deltaTime)
+        if _MP.state.Highlight then
+            _MP.refreshHighlights(false)
+            _MP.updateHighlightInfo(false)
         end
-        updateFullBright()
-        if state.Noclip and os.clock() - lastNoclipUpdate >= CONFIG.Noclip.RefreshInterval then
-            lastNoclipUpdate = os.clock()
-            applyNoclipToCharacter()
+        _MP.updateFullBright()
+        if _MP.state.Noclip and os.clock() - _MP.lastNoclipUpdate >= _MP.CONFIG.Noclip.RefreshInterval then
+            _MP.lastNoclipUpdate = os.clock()
+            _MP.applyNoclipToCharacter()
         end
-        if state.Bhop
-            and isCharacterReady()
-            and os.clock() - lastBhopTime >= CONFIG.Bhop.Interval
-            and Humanoid.FloorMaterial ~= Enum.Material.Air then
-            lastBhopTime = os.clock()
-            Humanoid.Jump = true
-            Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        if _MP.state.Bhop
+            and _MP.isCharacterReady()
+            and os.clock() - _MP.lastBhopTime >= _MP.CONFIG.Bhop.Interval
+            and _MP.Humanoid.FloorMaterial ~= Enum.Material.Air then
+            _MP.lastBhopTime = os.clock()
+            _MP.Humanoid.Jump = true
+            _MP.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
         end
-        if isCharacterReady() then
-            if state.WalkSpeedEnabled and not state.Flying then
-                Humanoid.WalkSpeed = state.WalkSpeed
+        if _MP.isCharacterReady() then
+            if _MP.state.WalkSpeedEnabled and not _MP.state.Flying then
+                _MP.Humanoid.WalkSpeed = _MP.state.WalkSpeed
             end
-            if state.JumpPowerEnabled and not state.Flying then
-                Humanoid.UseJumpPower = true
-                Humanoid.JumpPower = state.JumpPower
+            if _MP.state.JumpPowerEnabled and not _MP.state.Flying then
+                _MP.Humanoid.UseJumpPower = true
+                _MP.Humanoid.JumpPower = _MP.state.JumpPower
             end
         end
     end
 )
-local function bindKey(actionName, keyCode, callback)
+_MP.bindKey = function(actionName, keyCode, callback)
     if not keyCode then
         return
     end
-    table.insert(ActionNames, actionName)
-    ContextActionService:BindAction(
+    table.insert(_MP.ActionNames, actionName)
+    _MP.ContextActionService:BindAction(
         actionName,
         function(_, inputState)
-            if destroyed then
+            if _MP.destroyed then
                 return Enum.ContextActionResult.Pass
             end
             if inputState ~= Enum.UserInputState.Begin then
                 return Enum.ContextActionResult.Pass
             end
-            if keyCode ~= CONFIG.FeatureKeys.ToggleGui
-                and UserInputService:GetFocusedTextBox() then
+            if keyCode ~= _MP.CONFIG.FeatureKeys.ToggleGui
+                and _MP.UserInputService:GetFocusedTextBox() then
                 return Enum.ContextActionResult.Pass
             end
-            safeCall("hotkey " .. actionName, callback)
+            _MP.safeCall("hotkey " .. actionName, callback)
             return Enum.ContextActionResult.Sink
         end,
         false,
         keyCode
     )
 end
-bindKey("MegaPanelV13_ToggleGui", CONFIG.FeatureKeys.ToggleGui, function()
-    toggleGuiVisibility()
+_MP.bindKey("MegaPanelV13_ToggleGui", _MP.CONFIG.FeatureKeys.ToggleGui, function()
+    _MP.toggleGuiVisibility()
 end)
-bindKey("MegaPanelV13_Fly", CONFIG.FeatureKeys.Fly, function()
-    if state.Flying then
-        stopFlying()
+_MP.bindKey("MegaPanelV13_Fly", _MP.CONFIG.FeatureKeys.Fly, function()
+    if _MP.state.Flying then
+        _MP.stopFlying()
     else
-        startFlying()
+        _MP.startFlying()
     end
 end)
-bindKey("MegaPanelV13_InfiniteJump", CONFIG.FeatureKeys.InfiniteJump, function()
-    setInfiniteJump(not state.InfiniteJump)
+_MP.bindKey("MegaPanelV13_InfiniteJump", _MP.CONFIG.FeatureKeys.InfiniteJump, function()
+    _MP.setInfiniteJump(not _MP.state.InfiniteJump)
 end)
-bindKey("MegaPanelV13_Noclip", CONFIG.FeatureKeys.Noclip, function()
-    setNoclip(not state.Noclip)
+_MP.bindKey("MegaPanelV13_Noclip", _MP.CONFIG.FeatureKeys.Noclip, function()
+    _MP.setNoclip(not _MP.state.Noclip)
 end)
-bindKey("MegaPanelV13_Bhop", CONFIG.FeatureKeys.Bhop, function()
-    setBhop(not state.Bhop)
+_MP.bindKey("MegaPanelV13_Bhop", _MP.CONFIG.FeatureKeys.Bhop, function()
+    _MP.setBhop(not _MP.state.Bhop)
 end)
-bindKey("MegaPanelV13_Aimbot", CONFIG.FeatureKeys.Aimbot, function()
-    setAimbot(not state.Aimbot)
+_MP.bindKey("MegaPanelV13_Aimbot", _MP.CONFIG.FeatureKeys.Aimbot, function()
+    _MP.setAimbot(not _MP.state.Aimbot)
 end)
-bindKey("MegaPanelV13_NextTarget", CONFIG.FeatureKeys.NextTarget, function()
-    if state.Aimbot then
-        nextTarget()
+_MP.bindKey("MegaPanelV13_NextTarget", _MP.CONFIG.FeatureKeys.NextTarget, function()
+    if _MP.state.Aimbot then
+        _MP.nextTarget()
     end
 end)
-bindKey("MegaPanelV14_AimLab", CONFIG.FeatureKeys.AimbotSettings, function()
-    togglePanel(aimLabFrame)
+_MP.bindKey("MegaPanelV14_AimLab", _MP.CONFIG.FeatureKeys.AimbotSettings, function()
+    _MP.togglePanel(_MP.aimLabFrame)
 end)
-bindKey("MegaPanelV13_Highlight", CONFIG.FeatureKeys.Highlight, function()
-    setHighlight(not state.Highlight)
+_MP.bindKey("MegaPanelV13_Highlight", _MP.CONFIG.FeatureKeys.Highlight, function()
+    _MP.setHighlight(not _MP.state.Highlight)
 end)
-bindKey("MegaPanelV13_AFKAlert", CONFIG.FeatureKeys.AntiAFK, function()
-    setAntiAFK(not state.AntiAFK)
+_MP.bindKey("MegaPanelV13_AFKAlert", _MP.CONFIG.FeatureKeys.AntiAFK, function()
+    _MP.setAntiAFK(not _MP.state.AntiAFK)
 end)
-bindKey("MegaPanelV13_FullBright", CONFIG.FeatureKeys.FullBright, function()
-    setFullBright(not state.FullBright)
+_MP.bindKey("MegaPanelV13_FullBright", _MP.CONFIG.FeatureKeys.FullBright, function()
+    _MP.setFullBright(not _MP.state.FullBright)
 end)
-bindKey("MegaPanelV13_ClickTP", CONFIG.FeatureKeys.ClickTP, function()
-    setClickTP(not state.ClickTP)
+_MP.bindKey("MegaPanelV13_ClickTP", _MP.CONFIG.FeatureKeys.ClickTP, function()
+    _MP.setClickTP(not _MP.state.ClickTP)
 end)
-bindKey("MegaPanelV13_PlayerTP", CONFIG.FeatureKeys.PlayerTP, function()
-    togglePanel(playerTPFrame)
+_MP.bindKey("MegaPanelV13_PlayerTP", _MP.CONFIG.FeatureKeys.PlayerTP, function()
+    _MP.togglePanel(_MP.playerTPFrame)
 end)
-bindKey("MegaPanelV13_LocalPlayer", CONFIG.FeatureKeys.LocalPlayer, function()
-    togglePanel(localFrame)
+_MP.bindKey("MegaPanelV13_LocalPlayer", _MP.CONFIG.FeatureKeys.LocalPlayer, function()
+    _MP.togglePanel(_MP.localFrame)
 end)
-getCharacterParts()
-snapshotGameMovementValues()
-setupCharacter(Character)
-setupMovementWatchers()
-safeCall("initial highlight refresh", refreshHighlights)
-setButtonState(infiniteJumpButton, state.InfiniteJump, "Inf. Jump: " .. (state.InfiniteJump and "ON" or "OFF"))
-setButtonState(flyButton, state.Flying, "Flying: " .. (state.Flying and "ON" or "OFF"))
-setButtonState(aimbotButton, state.Aimbot, "Aimbot: " .. (state.Aimbot and "ON" or "OFF"))
-refreshAimLabUI()
-setButtonState(noclipButton, state.Noclip, "Noclip: " .. (state.Noclip and "ON" or "OFF"))
-setButtonState(bhopButton, state.Bhop, "Bhop: " .. (state.Bhop and "ON" or "OFF"))
-setButtonState(highlightButton, state.Highlight, "Highlight: " .. (state.Highlight and "ON" or "OFF"))
-setButtonState(walkSpeedToggle, state.WalkSpeedEnabled, "WalkSpeed: " .. (state.WalkSpeedEnabled and "ON" or "OFF"))
-setButtonState(jumpPowerToggle, state.JumpPowerEnabled, "JumpPower: " .. (state.JumpPowerEnabled and "ON" or "OFF"))
-setButtonState(antiAFKButton, state.AntiAFK, "AFK Alert: " .. (state.AntiAFK and "ON" or "OFF"))
-setButtonState(clickTPButton, state.ClickTP, "Click TP: " .. (state.ClickTP and "ON" or "OFF"))
-setButtonState(fullBrightButton, state.FullBright, "FullBright: " .. (state.FullBright and "ON" or "OFF"))
-local function cleanup()
-    if destroyed then
+_MP.getCharacterParts()
+_MP.snapshotGameMovementValues()
+_MP.setupCharacter(_MP.Character)
+_MP.setupMovementWatchers()
+_MP.safeCall("initial highlight refresh", _MP.refreshHighlights)
+_MP.setButtonState(_MP.infiniteJumpButton, _MP.state.InfiniteJump, "Inf. Jump: " .. (_MP.state.InfiniteJump and "ON" or "OFF"))
+_MP.setButtonState(_MP.flyButton, _MP.state.Flying, "Flying: " .. (_MP.state.Flying and "ON" or "OFF"))
+_MP.setButtonState(_MP.aimbotButton, _MP.state.Aimbot, "Aimbot: " .. (_MP.state.Aimbot and "ON" or "OFF"))
+_MP.refreshAimLabUI()
+_MP.setButtonState(_MP.noclipButton, _MP.state.Noclip, "Noclip: " .. (_MP.state.Noclip and "ON" or "OFF"))
+_MP.setButtonState(_MP.bhopButton, _MP.state.Bhop, "Bhop: " .. (_MP.state.Bhop and "ON" or "OFF"))
+_MP.setButtonState(_MP.highlightButton, _MP.state.Highlight, "Highlight: " .. (_MP.state.Highlight and "ON" or "OFF"))
+_MP.setButtonState(_MP.walkSpeedToggle, _MP.state.WalkSpeedEnabled, "WalkSpeed: " .. (_MP.state.WalkSpeedEnabled and "ON" or "OFF"))
+_MP.setButtonState(_MP.jumpPowerToggle, _MP.state.JumpPowerEnabled, "JumpPower: " .. (_MP.state.JumpPowerEnabled and "ON" or "OFF"))
+_MP.setButtonState(_MP.antiAFKButton, _MP.state.AntiAFK, "AFK Alert: " .. (_MP.state.AntiAFK and "ON" or "OFF"))
+_MP.setButtonState(_MP.clickTPButton, _MP.state.ClickTP, "Click TP: " .. (_MP.state.ClickTP and "ON" or "OFF"))
+_MP.setButtonState(_MP.fullBrightButton, _MP.state.FullBright, "FullBright: " .. (_MP.state.FullBright and "ON" or "OFF"))
+_MP.cleanup = function()
+    if _MP.destroyed then
         return
     end
-    destroyed = true
-    state.InfiniteJump = false
-    state.Bhop = false
-    state.Aimbot = false
-    restoreAimbotCamera()
-    state.Noclip = false
-    state.ClickTP = false
-    state.Highlight = false
-    state.WalkSpeedEnabled = false
-    state.JumpPowerEnabled = false
-    applyWalkSpeed()
-    applyJumpPower()
-    if activeEmoteTrack then
+    _MP.destroyed = true
+    _MP.state.InfiniteJump = false
+    _MP.state.Bhop = false
+    _MP.state.Aimbot = false
+    _MP.restoreAimbotCamera()
+    _MP.state.Noclip = false
+    _MP.state.ClickTP = false
+    _MP.state.Highlight = false
+    _MP.state.WalkSpeedEnabled = false
+    _MP.state.JumpPowerEnabled = false
+    _MP.applyWalkSpeed()
+    _MP.applyJumpPower()
+    if _MP.activeEmoteTrack then
         pcall(function()
-            activeEmoteTrack:Stop(0.1)
-            activeEmoteTrack:Destroy()
+            _MP.activeEmoteTrack:Stop(0.1)
+            _MP.activeEmoteTrack:Destroy()
         end)
-        activeEmoteTrack = nil
+        _MP.activeEmoteTrack = nil
     end
-    if activeEmoteAnimation then
-        activeEmoteAnimation:Destroy()
-        activeEmoteAnimation = nil
+    if _MP.activeEmoteAnimation then
+        _MP.activeEmoteAnimation:Destroy()
+        _MP.activeEmoteAnimation = nil
     end
-    if state.Flying then
-        stopFlying()
+    if _MP.state.Flying then
+        _MP.stopFlying()
     end
-    if state.AntiAFK then
-        stopAntiAFK()
+    if _MP.state.AntiAFK then
+        _MP.stopAntiAFK()
     end
-    if originalLighting then
-        state.FullBright = false
-        stopFullBright()
+    if _MP.originalLighting then
+        _MP.state.FullBright = false
+        _MP.stopFullBright()
     end
-    stopNoclip()
-    RunService:UnbindFromRenderStep("MegaPanelV13_Render")
-    for _, actionName in ipairs(ActionNames) do
-        ContextActionService:UnbindAction(actionName)
+    _MP.stopNoclip()
+    _MP.RunService:UnbindFromRenderStep("MegaPanelV13_Render")
+    for _, actionName in ipairs(_MP.ActionNames) do
+        _MP.ContextActionService:UnbindAction(actionName)
     end
-    table.clear(ActionNames)
-    for player, info in pairs(highlights) do
+    table.clear(_MP.ActionNames)
+    for player, info in pairs(_MP.highlights) do
         if info and info.highlight then
-            safeCall("cleanup highlight", function()
+            _MP.safeCall("cleanup highlight", function()
                 info.highlight:Destroy()
             end)
         end
         if info and info.billboard then
-            safeCall("cleanup highlight info", function()
+            _MP.safeCall("cleanup highlight info", function()
                 info.billboard:Destroy()
             end)
         end
-        highlights[player] = nil
+        _MP.highlights[player] = nil
     end
-    if highlightFolder then
-        safeCall("cleanup highlight folder", function()
-            highlightFolder:Destroy()
+    if _MP.highlightFolder then
+        _MP.safeCall("cleanup highlight folder", function()
+            _MP.highlightFolder:Destroy()
     end)
     end
-    cleanupConnections()
-    if gui then
-        safeCall("cleanup GUI", function()
-            gui:Destroy()
+    _MP.cleanupConnections()
+    if _MP.gui then
+        _MP.safeCall("cleanup GUI", function()
+            _MP.gui:Destroy()
         end)
     end
-    if shutdownFunction then
-        local oldShutdownFunction = shutdownFunction
-        shutdownFunction = nil
+    if _MP.shutdownFunction then
+        local oldShutdownFunction = _MP.shutdownFunction
+        _MP.shutdownFunction = nil
         task.defer(function()
             if oldShutdownFunction.Parent then
                 oldShutdownFunction:Destroy()
@@ -2941,27 +2943,27 @@ local function cleanup()
         end)
     end
 end
-shutdownFunction = Instance.new("BindableFunction")
-shutdownFunction.Name = "MegaPanelV13_Shutdown"
-shutdownFunction.OnInvoke = function()
-    cleanup()
+_MP.shutdownFunction = Instance.new("BindableFunction")
+_MP.shutdownFunction.Name = "MegaPanelV13_Shutdown"
+_MP.shutdownFunction.OnInvoke = function()
+    _MP.cleanup()
     return true
 end
-shutdownFunction.Parent = PlayerGui
-addConnection(closeButton.MouseButton1Click:Connect(function()
-    guiVisible = false
-    animatePanel(mainFrame, false)
-    if localFrame.Visible then
-        animatePanel(localFrame, false)
+_MP.shutdownFunction.Parent = _MP.PlayerGui
+_MP.addConnection(_MP.closeButton.MouseButton1Click:Connect(function()
+    _MP.guiVisible = false
+    _MP.animatePanel(_MP.mainFrame, false)
+    if _MP.localFrame.Visible then
+        _MP.animatePanel(_MP.localFrame, false)
     end
-    if playerTPFrame.Visible then
-        animatePanel(playerTPFrame, false)
+    if _MP.playerTPFrame.Visible then
+        _MP.animatePanel(_MP.playerTPFrame, false)
     end
-    if aimLabFrame.Visible then
-        animatePanel(aimLabFrame, false)
+    if _MP.aimLabFrame.Visible then
+        _MP.animatePanel(_MP.aimLabFrame, false)
     end
-    aimLabFOVCircle.Visible = false
-    task.delay(0.42, cleanup)
+    _MP.aimLabFOVCircle.Visible = false
+    task.delay(0.42, _MP.cleanup)
 end))
 print("[MegaPanel V14 Cosmic] loaded successfully.")
 print("[MegaPanel V14 Cosmic] F1 = GUI")
