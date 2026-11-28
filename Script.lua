@@ -267,6 +267,7 @@ for _, actionName in ipairs({
     "MegaPanelV13_ClickTP",
     "MegaPanelV13_PlayerTP",
     "MegaPanelV13_LocalPlayer",
+    "MegaPanelV14_AimLab",
 }) do
     ContextActionService:UnbindAction(actionName)
 end
