@@ -1177,9 +1177,14 @@ registerPanelEmotes = function(emote)
         return nil
     end
 
-    local description = Humanoid.HumanoidDescription
+    -- GetAppliedDescription() is the supported Humanoid API. It returns a
+    -- description snapshot; changing that snapshot does not register emotes
+    -- on the server-owned character from a client LocalScript.
+    local description = safeCall("get applied HumanoidDescription", function()
+        return Humanoid:GetAppliedDescription()
+    end)
     if not description then
-        warn("[MegaPanel V14] HumanoidDescription is unavailable; cannot register catalog emotes.")
+        warn("[MegaPanel V14] Could not read the applied HumanoidDescription.")
         return nil
     end
 
@@ -1201,19 +1206,9 @@ registerPanelEmotes = function(emote)
         end
     end
 
-    emoteMap[emote.Key] = {emote.Id}
-    local registered = safeCall("register catalog emote " .. emote.Label, function()
-        description:SetEmotes(emoteMap)
-        return true
-    end)
-
-    if registered ~= true then
-        warn(("[MegaPanel V14] Could not register '%s' (ID %s) in the HumanoidDescription.")
-            :format(emote.Label, tostring(emote.Id)))
-        return nil
-    end
-
-    return emote.Key
+    warn(("[MegaPanel V14] '%s' (ID %s) is not in the current avatar emote catalog. A client LocalScript cannot add it to the server-owned character.")
+        :format(emote.Label, tostring(emote.Id)))
+    return nil
 end
 playPanelEmote = function(emote)
     if not isCharacterReady() then
