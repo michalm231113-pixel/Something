@@ -150,21 +150,21 @@ _MP.state = {
     TargetIndex = 1,
     CurrentTarget = nil,
 }
-_MP.Character
-_MP.Humanoid
-_MP.HumanoidRootPart
+_MP.Character = nil
+_MP.Humanoid = nil
+_MP.HumanoidRootPart = nil
 _MP.gameWalkSpeed = 16
 _MP.gameJumpPower = 50
 _MP.gameUseJumpPower = true
-_MP.humanoidDiedConnection
-_MP.walkSpeedChangedConnection
-_MP.jumpPowerChangedConnection
+_MP.humanoidDiedConnection = nil
+_MP.walkSpeedChangedConnection = nil
+_MP.jumpPowerChangedConnection = nil
 _MP.Connections = {}
 _MP.PlayerConnections = {}
 _MP.InstanceConnections = {}
 _MP.ActionNames = {}
 _MP.destroyed = false
-_MP.shutdownFunction
+_MP.shutdownFunction = nil
 _MP.addConnection = function(connection)
     if connection then
         table.insert(_MP.Connections, connection)
@@ -731,8 +731,8 @@ _MP.PANEL_EMOTES = {
 }
 _MP.activeEmoteTrack = nil
 _MP.activeEmoteAnimation = nil
-_MP.registerPanelEmotes
-_MP.playPanelEmote
+_MP.registerPanelEmotes = nil
+_MP.playPanelEmote = nil
 _MP.emoteHeader = _MP.createSectionHeader("ANIMATIONS / EMOTES")
 _MP.emoteHeader.LayoutOrder = _MP.localButtonCount
 for _, emote in ipairs(_MP.PANEL_EMOTES) do
@@ -1393,12 +1393,12 @@ _MP.addConnection(_MP.noclipButton.MouseButton1Click:Connect(function()
         _MP.setNoclip(not _MP.state.Noclip)
     end)
 end))
-_MP.flyAttachment
-_MP.flyVelocity
-_MP.flyOrientation
-_MP.flyOldAutoRotate
-_MP.flyOldPlatformStand
-_MP.flyControllerRoot
+_MP.flyAttachment = nil
+_MP.flyVelocity = nil
+_MP.flyOrientation = nil
+_MP.flyOldAutoRotate = nil
+_MP.flyOldPlatformStand = nil
+_MP.flyControllerRoot = nil
 _MP.flyVehicleMode = false
 _MP.getVehicleControllerRoot = function()
     if not _MP.Humanoid or not _MP.Humanoid.Parent then
@@ -1634,7 +1634,7 @@ _MP.addConnection(_MP.flyButton.MouseButton1Click:Connect(function()
         end
     end)
 end))
-_MP.originalLighting
+_MP.originalLighting = nil
 _MP.lastFullBrightUpdate = 0
 _MP.startFullBright = function()
     if _MP.originalLighting then
@@ -2518,7 +2518,7 @@ _MP.addConnection(_MP.clickTPButton.MouseButton1Click:Connect(function()
         _MP.setClickTP(not _MP.state.ClickTP)
     end)
 end))
-_MP.antiAFKConnection
+_MP.antiAFKConnection = nil
 _MP.stopAntiAFK = function()
     _MP.state.AntiAFK = false
     if _MP.antiAFKConnection then
