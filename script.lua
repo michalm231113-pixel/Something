@@ -6,6 +6,7 @@ _MP.RunService = game:GetService("RunService")
 _MP.TweenService = game:GetService("TweenService")
 _MP.Lighting = game:GetService("Lighting")
 _MP.ContextActionService = game:GetService("ContextActionService")
+_MP.CollectionService = game:GetService("CollectionService")
 warn("[MegaPanel] Boot checkpoint 1: script started")
 -- This panel is a client-side Studio test LocalScript.
 if not _MP.RunService:IsClient() then
@@ -105,6 +106,9 @@ _MP.initialize = function()
             FOVRadius = 190,
             TargetPriority = "SCREEN",
             RequireLineOfSight = true,
+            TargetFolder = "AimTrainingTargets",
+            TargetTag = "AimTrainingTarget",
+            MaxDistance = 1500,
             MinSmoothness = 0.05,
             MaxSmoothness = 1,
             SmoothnessStep = 0.05,
@@ -175,6 +179,8 @@ _MP.initialize = function()
         WalkSpeed = _MP.CONFIG.WalkSpeed.DefaultCustom,
         JumpPower = _MP.CONFIG.JumpPower.DefaultCustom,
         FlySpeed = _MP.CONFIG.Fly.DefaultSpeed,
+        TargetIndex = 1,
+        CurrentTarget = nil,
     }
     _MP.Character = nil
     _MP.Humanoid = nil
@@ -1992,11 +1998,193 @@ _MP.initialize = function()
 
 
 
+    _MP.getTrainingTargetModels = function()
+        local models = {}
+        local seen = {}
+
+        local function addCandidate(instance)
+            local model = instance
+            if not model:IsA("Model") then
+                model = instance:FindFirstAncestorOfClass("Model")
+            end
+
+            if not model or seen[model] then
+                return
+            end
+            seen[model] = true
+
+            if model == _MP.Character or not model:IsDescendantOf(workspace) then
+                return
+            end
+            if _MP.Players:GetPlayerFromCharacter(model) then
+                return
+            end
+
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local head = model:FindFirstChild("Head")
+            if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+                table.insert(models, model)
+            end
+        end
+
+        local targetFolder = workspace:FindFirstChild(_MP.CONFIG.Aimbot.TargetFolder)
+        if targetFolder then
+            for _, descendant in ipairs(targetFolder:GetDescendants()) do
+                if descendant:IsA("Model") then
+                    addCandidate(descendant)
+                end
+            end
+        end
+
+        for _, taggedInstance in ipairs(_MP.CollectionService:GetTagged(_MP.CONFIG.Aimbot.TargetTag)) do
+            addCandidate(taggedInstance)
+        end
+
+        return models
+    end
+
+    _MP.hasTrainingTargetLineOfSight = function(model, head, camera)
+        if not model or not model.Parent or not head or not head.Parent or not camera then
+            return false
+        end
+
+        local origin = camera.CFrame.Position
+        local direction = head.Position - origin
+        if direction.Magnitude <= 0.001 then
+            return false
+        end
+
+        local raycastParams = RaycastParams.new()
+        raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+        raycastParams.FilterDescendantsInstances = {_MP.Character}
+        raycastParams.IgnoreWater = true
+
+        local result = workspace:Raycast(origin, direction, raycastParams)
+        return result == nil or result.Instance:IsDescendantOf(model)
+    end
+
+    _MP.getValidTrainingTargets = function(camera)
+        local targets = {}
+        camera = camera or workspace.CurrentCamera
+        if not camera then
+            return targets
+        end
+
+        local viewportCenter = camera.ViewportSize * 0.5
+        local cameraPosition = camera.CFrame.Position
+
+        for _, model in ipairs(_MP.getTrainingTargetModels()) do
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local head = model:FindFirstChild("Head")
+
+            if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+                local screenPosition, onScreen = camera:WorldToViewportPoint(head.Position)
+
+                if onScreen and screenPosition.Z > 0 then
+                    local screenOffset = Vector2.new(screenPosition.X, screenPosition.Y) - viewportCenter
+                    local screenDistance = screenOffset.Magnitude
+                    local worldDistance = (head.Position - cameraPosition).Magnitude
+                    local insideFOV = screenDistance <= _MP.CONFIG.Aimbot.FOVRadius
+                    local withinRange = worldDistance <= _MP.CONFIG.Aimbot.MaxDistance
+                    local visible = _MP.hasTrainingTargetLineOfSight(model, head, camera)
+
+                    if insideFOV and withinRange and visible then
+                        table.insert(targets, {
+                            Model = model,
+                            Head = head,
+                            ScreenDistance = screenDistance,
+                            WorldDistance = worldDistance,
+                        })
+                    end
+                end
+            end
+        end
+
+        table.sort(targets, function(a, b)
+            local aPrimary
+            local bPrimary
+
+            if _MP.CONFIG.Aimbot.TargetPriority == "DISTANCE" then
+                aPrimary = a.WorldDistance
+                bPrimary = b.WorldDistance
+            else
+                aPrimary = a.ScreenDistance
+                bPrimary = b.ScreenDistance
+            end
+
+            if aPrimary == bPrimary then
+                return a.WorldDistance < b.WorldDistance
+            end
+            return aPrimary < bPrimary
+        end)
+
+        return targets
+    end
+
+    _MP.setCurrentTarget = function(model)
+        if model and (not model.Parent or _MP.Players:GetPlayerFromCharacter(model)) then
+            model = nil
+        end
+        if _MP.state.CurrentTarget == model then
+            return
+        end
+
+        _MP.state.CurrentTarget = model
+        local targetName = model and model.Name or "NONE"
+
+        _MP.aimLabTarget.Text = "TARGET: " .. targetName
+        _MP.aimLabTarget.TextColor3 = model and _MP.CONFIG.UI.Yellow or _MP.CONFIG.UI.Gray
+        _MP.targetStatus.Text = "TARGET: " .. targetName
+        _MP.targetStatus.TextColor3 = model and _MP.CONFIG.UI.Yellow or _MP.CONFIG.UI.Gray
+
+        _MP.refreshAimLabUI()
+    end
+
+    _MP.chooseTarget = function()
+        local targets = _MP.getValidTrainingTargets(workspace.CurrentCamera)
+        _MP.state.TargetIndex = 1
+        _MP.setCurrentTarget(targets[1] and targets[1].Model or nil)
+    end
+
+    _MP.nextTarget = function()
+        local targets = _MP.getValidTrainingTargets(workspace.CurrentCamera)
+        if #targets == 0 then
+            _MP.state.TargetIndex = 1
+            _MP.setCurrentTarget(nil)
+            return
+        end
+
+        local currentIndex = 0
+        for index, target in ipairs(targets) do
+            if target.Model == _MP.state.CurrentTarget then
+                currentIndex = index
+                break
+            end
+        end
+
+        local nextIndex = currentIndex % #targets + 1
+        _MP.state.TargetIndex = nextIndex
+        _MP.setCurrentTarget(targets[nextIndex].Model)
+    end
 
     _MP.refreshAimLabUI = function()
-        _MP.aimLabStatus.Text = _MP.state.Aimbot and "AIM ASSIST • ACTIVE" or "AIM ASSIST • READY"
-        _MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Green
+        local hasTarget = _MP.state.CurrentTarget ~= nil and _MP.state.CurrentTarget.Parent ~= nil
+        if not _MP.state.Aimbot then
+            _MP.aimLabStatus.Text = "AIM ASSIST • READY"
+            _MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Green
+        elseif hasTarget then
+            _MP.aimLabStatus.Text = "AIM ASSIST • LOCKED"
+            _MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Green
+        else
+            _MP.aimLabStatus.Text = "AIM ASSIST • SEARCHING NPC"
+            _MP.aimLabStatus.TextColor3 = _MP.CONFIG.UI.Yellow
+        end
 
+        _MP.setButtonState(
+            _MP.aimbotButton,
+            _MP.state.Aimbot,
+            "Aim Assist: " .. (_MP.state.Aimbot and "ON" or "OFF")
+        )
         _MP.setButtonState(
             _MP.aimLabMasterButton,
             _MP.state.Aimbot,
@@ -2004,8 +2192,8 @@ _MP.initialize = function()
         )
         _MP.setButtonState(
             _MP.aimLabFOVButton,
-            _MP.CONFIG.Aimbot.UseFOV,
-            "FOV FILTER: " .. (_MP.CONFIG.Aimbot.UseFOV and "ON" or "OFF")
+            true,
+            "FOV FILTER: ON"
         )
         _MP.setButtonState(
             _MP.aimLabPriorityButton,
@@ -2014,8 +2202,8 @@ _MP.initialize = function()
         )
         _MP.setButtonState(
             _MP.aimLabLineOfSightButton,
-            _MP.CONFIG.Aimbot.RequireLineOfSight,
-            "LINE OF SIGHT: " .. (_MP.CONFIG.Aimbot.RequireLineOfSight and "ON" or "OFF")
+            true,
+            "LINE OF SIGHT: REQUIRED"
         )
         _MP.setButtonState(
             _MP.aimLabRingButton,
@@ -2036,7 +2224,7 @@ _MP.initialize = function()
 
     _MP.updateAimLabFOVPosition = function()
         local camera = workspace.CurrentCamera
-        if not _MP.state.Aimbot or not _MP.CONFIG.Aimbot.ShowFOV or not camera then
+        if not _MP.state.Aimbot or not _MP.CONFIG.Aimbot.ShowFOV or not camera or not _MP.gui.Enabled then
             _MP.aimLabFOVCircle.Visible = false
             return
         end
@@ -2052,29 +2240,97 @@ _MP.initialize = function()
         _MP.addConnection(button.MouseButton1Click:Connect(function()
             _MP.safeCall(label, callback)
             _MP.refreshAimLabUI()
+            if _MP.state.Aimbot then
+                _MP.chooseTarget()
+            end
         end))
     end
 
+    _MP.setAimbot = function(enabled)
+        _MP.state.Aimbot = enabled
+        if enabled then
+            _MP.chooseTarget()
+        else
+            _MP.setCurrentTarget(nil)
+        end
 
+        _MP.refreshAimLabUI()
+        if not enabled then
+            _MP.aimLabFOVCircle.Visible = false
+        end
+    end
 
+    _MP.updateAimbot = function(deltaTime)
+        if not _MP.state.Aimbot then
+            return
+        end
+        if _MP.UserInputService:GetFocusedTextBox() then
+            return
+        end
+        if not _MP.isCharacterReady() then
+            _MP.setCurrentTarget(nil)
+            return
+        end
 
+        local camera = workspace.CurrentCamera
+        if not camera then
+            _MP.setCurrentTarget(nil)
+            return
+        end
 
+        local targets = _MP.getValidTrainingTargets(camera)
+        local selectedTarget = nil
 
+        for _, target in ipairs(targets) do
+            if target.Model == _MP.state.CurrentTarget then
+                selectedTarget = target
+                break
+            end
+        end
 
+        if not selectedTarget then
+            selectedTarget = targets[1]
+            _MP.setCurrentTarget(selectedTarget and selectedTarget.Model or nil)
+        end
+
+        if not selectedTarget then
+            return
+        end
+
+        local origin = camera.CFrame.Position
+        local targetPosition = selectedTarget.Head.Position
+        if (targetPosition - origin).Magnitude <= 0.001 then
+            return
+        end
+
+        local desiredCFrame = CFrame.lookAt(origin, targetPosition)
+        local dt = math.max(tonumber(deltaTime) or (1 / 60), 0)
+        local baseAlpha = math.clamp(_MP.CONFIG.Aimbot.Smoothness, 0.01, 1)
+        local alpha = 1 - math.pow(1 - baseAlpha, dt * 60)
+
+        camera.CFrame = camera.CFrame:Lerp(desiredCFrame, alpha)
+    end
+
+    _MP.addConnection(_MP.aimbotButton.MouseButton1Click:Connect(function()
+        _MP.setAimbot(not _MP.state.Aimbot)
+    end))
     _MP.addConnection(_MP.aimLabButton.MouseButton1Click:Connect(function()
         _MP.togglePanel(_MP.aimLabFrame)
     end))
     _MP.addConnection(_MP.aimLabCloseButton.MouseButton1Click:Connect(function()
         _MP.togglePanel(_MP.aimLabFrame)
     end))
+    _MP.addConnection(_MP.aimLabMasterButton.MouseButton1Click:Connect(function()
+        _MP.setAimbot(not _MP.state.Aimbot)
+    end))
     _MP.createAimLabControlConnection(_MP.aimLabFOVButton, "Aim Lab FOV filter", function()
-        _MP.CONFIG.Aimbot.UseFOV = not _MP.CONFIG.Aimbot.UseFOV
+        _MP.CONFIG.Aimbot.UseFOV = true
     end)
     _MP.createAimLabControlConnection(_MP.aimLabPriorityButton, "Aim Lab target priority", function()
         _MP.CONFIG.Aimbot.TargetPriority = _MP.CONFIG.Aimbot.TargetPriority == "SCREEN" and "DISTANCE" or "SCREEN"
     end)
     _MP.createAimLabControlConnection(_MP.aimLabLineOfSightButton, "Aim Lab line of sight", function()
-        _MP.CONFIG.Aimbot.RequireLineOfSight = not _MP.CONFIG.Aimbot.RequireLineOfSight
+        _MP.CONFIG.Aimbot.RequireLineOfSight = true
     end)
     _MP.createAimLabControlConnection(_MP.aimLabRingButton, "Aim Lab FOV ring", function()
         _MP.CONFIG.Aimbot.ShowFOV = not _MP.CONFIG.Aimbot.ShowFOV
@@ -2102,6 +2358,9 @@ _MP.initialize = function()
             _MP.CONFIG.Aimbot.MaxFOVRadius
         )
         _MP.refreshAimLabUI()
+        if _MP.state.Aimbot then
+            _MP.chooseTarget()
+        end
     end))
     _MP.addConnection(_MP.aimLabFOVUp.MouseButton1Click:Connect(function()
         _MP.CONFIG.Aimbot.FOVRadius = math.clamp(
@@ -2110,6 +2369,9 @@ _MP.initialize = function()
             _MP.CONFIG.Aimbot.MaxFOVRadius
         )
         _MP.refreshAimLabUI()
+        if _MP.state.Aimbot then
+            _MP.chooseTarget()
+        end
     end))
     _MP.refreshAimLabUI()
     _MP.createPlayerTPButton = function(player)
@@ -2451,6 +2713,7 @@ _MP.initialize = function()
             end
             _MP.updateFly()
             _MP.updateAimLabFOVPosition()
+            _MP.updateAimbot(deltaTime)
             if _MP.state.Highlight then
                 _MP.refreshHighlights(false)
                 _MP.updateHighlightInfo(false)
@@ -2523,6 +2786,14 @@ _MP.initialize = function()
     _MP.bindKey("MegaPanelV13_Bhop", _MP.CONFIG.FeatureKeys.Bhop, function()
         _MP.setBhop(not _MP.state.Bhop)
     end)
+    _MP.bindKey("MegaPanelV13_Aimbot", _MP.CONFIG.FeatureKeys.Aimbot, function()
+        _MP.setAimbot(not _MP.state.Aimbot)
+    end)
+    _MP.bindKey("MegaPanelV13_NextTarget", _MP.CONFIG.FeatureKeys.NextTarget, function()
+        if _MP.state.Aimbot then
+            _MP.nextTarget()
+        end
+    end)
     _MP.bindKey("MegaPanelV14_AimLab", _MP.CONFIG.FeatureKeys.AimbotSettings, function()
         _MP.togglePanel(_MP.aimLabFrame)
     end)
@@ -2569,6 +2840,8 @@ _MP.initialize = function()
         _MP.state.InfiniteJump = false
         _MP.state.Bhop = false
         _MP.state.Aimbot = false
+        _MP.state.CurrentTarget = nil
+        _MP.aimLabFOVCircle.Visible = false
         _MP.state.Noclip = false
         _MP.state.ClickTP = false
         _MP.state.Highlight = false
