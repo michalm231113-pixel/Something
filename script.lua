@@ -108,7 +108,6 @@ _MP.initialize = function()
             RequireLineOfSight = true,
             TargetFolder = "AimTrainingTargets",
             TargetTag = "AimTrainingTarget",
-            PlayerOptInAttribute = "AimAssistOptIn",
             MaxDistance = 1500,
             MinSmoothness = 0.05,
             MaxSmoothness = 1,
@@ -2020,9 +2019,6 @@ _MP.initialize = function()
 
             local targetPlayer = _MP.Players:GetPlayerFromCharacter(model)
             if targetPlayer == _MP.LocalPlayer then
-                return
-            end
-            if targetPlayer and model:GetAttribute(_MP.CONFIG.Aimbot.PlayerOptInAttribute) ~= true then
                 return
             end
 
