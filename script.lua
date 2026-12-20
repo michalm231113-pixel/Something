@@ -100,7 +100,7 @@ _MP.initialize = function()
             MaxSpeed = _MP.milion,
         },
         Aimbot = {
-            Smoothness = 0.35,
+            Smoothness = 1,
             UseFOV = true,
             ShowFOV = true,
             FOVRadius = 190,
@@ -963,7 +963,7 @@ _MP.initialize = function()
 
     _MP.aimLabSmoothnessLabel = _MP.createAimLabValueLabel(
         "SmoothnessValue",
-        "SMOOTHNESS: 35%",
+        "SMOOTHNESS: 100%",
         UDim2.fromOffset(75, 310)
     )
     _MP.aimLabSmoothnessDown = _MP.createAimLabStepButton(
