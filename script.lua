@@ -1749,11 +1749,81 @@ _MP.initialize = function()
 
 
 
-    _MP.isTeammate = function(player)
-        if _MP.LocalPlayer.Team == nil then
+    -- Roblox Teams plus common game-specific team/faction attributes.
+    _MP.TeamAttributeNames = {
+        "TeamId",
+        "Team",
+        "TeamName",
+        "FactionId",
+        "Faction",
+        "FactionName",
+    }
+    _MP.getPlayerTeamAttribute = function(player, attributeName)
+        if not player then
+            return nil
+        end
+
+        local value = player:GetAttribute(attributeName)
+        if value ~= nil then
+            return value
+        end
+
+        local character = player.Character
+        if character then
+            return character:GetAttribute(attributeName)
+        end
+
+        return nil
+    end
+    _MP.sameTeamAttributeValue = function(first, second)
+        if first == nil or second == nil or typeof(first) ~= typeof(second) then
             return false
         end
-        return player.Team == _MP.LocalPlayer.Team
+
+        if type(first) == "string" then
+            return string.lower(first) == string.lower(second)
+        end
+
+        return first == second
+    end
+    _MP.isTeammate = function(player)
+        local localPlayer = _MP.LocalPlayer
+        if not player or not localPlayer then
+            return false
+        end
+        if player == localPlayer then
+            return true
+        end
+
+        -- Prefer Roblox's actual Team objects whenever both players have one.
+        if not localPlayer.Neutral and not player.Neutral
+            and localPlayer.Team and player.Team then
+            return localPlayer.Team == player.Team
+        end
+
+        -- Some experiences use custom attributes instead of the Teams service.
+        for _, attributeName in ipairs(_MP.TeamAttributeNames) do
+            local localValue = _MP.getPlayerTeamAttribute(localPlayer, attributeName)
+            local targetValue = _MP.getPlayerTeamAttribute(player, attributeName)
+            if localValue ~= nil and targetValue ~= nil then
+                return _MP.sameTeamAttributeValue(localValue, targetValue)
+            end
+        end
+
+        -- TeamColor is a fallback for experiences that assign colors without
+        -- a matching Team object. Neutral players are deliberately excluded.
+        if not localPlayer.Neutral and not player.Neutral
+            and localPlayer.TeamColor and player.TeamColor then
+            return localPlayer.TeamColor == player.TeamColor
+        end
+
+        -- Neutral players have no standard team, so they are not treated as allies.
+        return false
+    end
+    _MP.isEnemyPlayer = function(player)
+        return player ~= nil
+            and player ~= _MP.LocalPlayer
+            and not _MP.isTeammate(player)
     end
     _MP.getHighlightColor = function(player)
         if _MP.isTeammate(player) then
@@ -1965,22 +2035,46 @@ _MP.initialize = function()
             _MP.setHighlight(not _MP.state.Highlight)
         end)
     end))
+    _MP.refreshPlayerTeamHighlights = function(player)
+        if _MP.state.Highlight then
+            _MP.safeCall("team highlight refresh for " .. player.Name, _MP.refreshHighlights, true)
+        end
+    end
+    _MP.hookTeamAttributeEvents = function(player, instance)
+        if not instance then
+            return
+        end
+
+        for _, attributeName in ipairs(_MP.TeamAttributeNames) do
+            _MP.addPlayerConnection(player, instance:GetAttributeChangedSignal(attributeName):Connect(function()
+                _MP.refreshPlayerTeamHighlights(player)
+            end))
+        end
+    end
     _MP.hookPlayerHighlightEvents = function(player)
         if player == _MP.LocalPlayer then
             return
         end
-        _MP.addPlayerConnection(player, player.CharacterAdded:Connect(function()
+
+        _MP.addPlayerConnection(player, player.CharacterAdded:Connect(function(character)
+            _MP.hookTeamAttributeEvents(player, character)
             task.defer(function()
                 if _MP.state.Highlight then
                     _MP.safeCall("character highlight rebuild", _MP.refreshHighlights, true)
                 end
             end)
         end))
-        _MP.addPlayerConnection(player, player:GetPropertyChangedSignal("Team"):Connect(function()
-            if _MP.state.Highlight then
-                _MP.safeCall("team highlight refresh", _MP.refreshHighlights, true)
-            end
-        end))
+
+        for _, propertyName in ipairs({"Team", "TeamColor", "Neutral"}) do
+            _MP.addPlayerConnection(player, player:GetPropertyChangedSignal(propertyName):Connect(function()
+                _MP.refreshPlayerTeamHighlights(player)
+            end))
+        end
+
+        _MP.hookTeamAttributeEvents(player, player)
+        if player.Character then
+            _MP.hookTeamAttributeEvents(player, player.Character)
+        end
     end
     _MP.addConnection(_MP.Players.PlayerAdded:Connect(function(player)
         _MP.hookPlayerHighlightEvents(player)
@@ -2018,7 +2112,7 @@ _MP.initialize = function()
             end
 
             local targetPlayer = _MP.Players:GetPlayerFromCharacter(model)
-            if targetPlayer == _MP.LocalPlayer then
+            if targetPlayer and not _MP.isEnemyPlayer(targetPlayer) then
                 return
             end
 
@@ -2130,7 +2224,12 @@ _MP.initialize = function()
     end
 
     _MP.setCurrentTarget = function(model)
-        if model and (not model.Parent or _MP.Players:GetPlayerFromCharacter(model)) then
+        local targetPlayer = model and _MP.Players:GetPlayerFromCharacter(model)
+        if model and (
+            not model.Parent
+            or model == _MP.Character
+            or (targetPlayer and not _MP.isEnemyPlayer(targetPlayer))
+        ) then
             model = nil
         end
         if _MP.state.CurrentTarget == model then
