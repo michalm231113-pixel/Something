@@ -2589,7 +2589,7 @@ _MP.initialize = function()
         end
     end
     _MP.addConnection(_MP.antiAFKButton.MouseButton1Click:Connect(function()
-        _MP.safeCall("toggle AFK Alert", function()
+        _MP.safeCall("toggle Anti-AFK", function()
             _MP.setAntiAFK(not _MP.state.AntiAFK)
         end)
     end))
@@ -2900,7 +2900,7 @@ _MP.initialize = function()
     _MP.setButtonState(_MP.highlightButton, _MP.state.Highlight, "Highlight: " .. (_MP.state.Highlight and "ON" or "OFF"))
     _MP.setButtonState(_MP.walkSpeedToggle, _MP.state.WalkSpeedEnabled, "WalkSpeed: " .. (_MP.state.WalkSpeedEnabled and "ON" or "OFF"))
     _MP.setButtonState(_MP.jumpPowerToggle, _MP.state.JumpPowerEnabled, "JumpPower: " .. (_MP.state.JumpPowerEnabled and "ON" or "OFF"))
-    _MP.setButtonState(_MP.antiAFKButton, _MP.state.AntiAFK, "AFK Alert: " .. (_MP.state.AntiAFK and "ON" or "OFF"))
+    _MP.setButtonState(_MP.antiAFKButton, _MP.state.AntiAFK, "Anti-AFK: " .. (_MP.state.AntiAFK and "ON" or "OFF"))
     _MP.setButtonState(_MP.clickTPButton, _MP.state.ClickTP, "Click TP: " .. (_MP.state.ClickTP and "ON" or "OFF"))
     _MP.setButtonState(_MP.fullBrightButton, _MP.state.FullBright, "FullBright: " .. (_MP.state.FullBright and "ON" or "OFF"))
     _MP.cleanup = function()
@@ -3008,7 +3008,7 @@ _MP.initialize = function()
     print("[MegaPanel V14 Cosmic] X = Aimbot")
     print("[MegaPanel V14 Cosmic] C = Next Target")
     print("[MegaPanel V14 Cosmic] H = Highlight")
-    print("[MegaPanel V14 Cosmic] K = AFK Alert")
+    print("[MegaPanel V14 Cosmic] K = Anti-AFK")
 
 end
 
