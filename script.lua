@@ -2518,14 +2518,33 @@ _MP.initialize = function()
                 end
 
                 local targetPosition = Vector2.new(targetX, originalPosition.Y)
-                virtualInput:SendMousePosition(targetPosition)
-                moved = true
-                task.wait(0.05)
-
-                -- Restore the cursor when possible; the activity event has already been sent.
-                pcall(function()
-                    virtualInput:SendMousePosition(originalPosition)
+                local moveOk, moveError = pcall(function()
+                    virtualInput:SendMousePosition(targetPosition)
                 end)
+
+                if not moveOk then
+                    -- If the cursor is over Roblox CoreGui, use a neutral viewport point instead.
+                    local fallbackPosition = Vector2.new(
+                        math.max(1, viewportSize.X * 0.5),
+                        math.max(1, viewportSize.Y * 0.5)
+                    )
+                    local fallbackOk, fallbackError = pcall(function()
+                        virtualInput:SendMousePosition(fallbackPosition)
+                    end)
+
+                    if not fallbackOk then
+                        error(fallbackError or moveError)
+                    end
+                    moved = true
+                else
+                    moved = true
+                    task.wait(0.05)
+
+                    -- Restore the cursor when possible; the activity event has already been sent.
+                    pcall(function()
+                        virtualInput:SendMousePosition(originalPosition)
+                    end)
+                end
             end
         end)
 
