@@ -2717,6 +2717,14 @@ _MP.initialize = function()
             _MP.antiAFKConnection = nil
         end
 
+        -- Roblox documents VirtualInput as Studio-only; don't show Anti-AFK as ON in live games.
+        if not _MP.RunService:IsStudio() then
+            _MP.state.AntiAFK = false
+            _MP.setButtonState(_MP.antiAFKButton, false, "Anti-AFK: STUDIO ONLY")
+            warn("[MegaPanel V14] Anti-AFK input simulation is only supported in Roblox Studio.")
+            return
+        end
+
         _MP.antiAFKVirtualInput = _MP.safeCall("create Anti-AFK virtual input", function()
             return _MP.UserInputService:CreateVirtualInput()
         end)
