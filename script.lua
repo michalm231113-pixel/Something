@@ -2039,6 +2039,10 @@ _MP.initialize = function()
         if _MP.state.Highlight then
             _MP.safeCall("team highlight refresh for " .. player.Name, _MP.refreshHighlights, true)
         end
+
+        if player == _MP.LocalPlayer and _MP.state.Aimbot and _MP.chooseTarget then
+            _MP.safeCall("retarget after local team change", _MP.chooseTarget)
+        end
     end
     _MP.hookTeamAttributeEvents = function(player, instance)
         if not instance then
@@ -2046,9 +2050,15 @@ _MP.initialize = function()
         end
 
         for _, attributeName in ipairs(_MP.TeamAttributeNames) do
-            _MP.addPlayerConnection(player, instance:GetAttributeChangedSignal(attributeName):Connect(function()
+            local connection = instance:GetAttributeChangedSignal(attributeName):Connect(function()
                 _MP.refreshPlayerTeamHighlights(player)
-            end))
+            end)
+
+            if instance == player then
+                _MP.addPlayerConnection(player, connection)
+            else
+                _MP.addInstanceConnection(instance, connection)
+            end
         end
     end
     _MP.hookPlayerHighlightEvents = function(player)
@@ -2063,6 +2073,9 @@ _MP.initialize = function()
                     _MP.safeCall("character highlight rebuild", _MP.refreshHighlights, true)
                 end
             end)
+        end))
+        _MP.addPlayerConnection(player, player.CharacterRemoving:Connect(function(character)
+            _MP.disconnectInstanceConnections(character)
         end))
 
         for _, propertyName in ipairs({"Team", "TeamColor", "Neutral"}) do
@@ -2088,6 +2101,33 @@ _MP.initialize = function()
     for _, player in ipairs(_MP.Players:GetPlayers()) do
         _MP.hookPlayerHighlightEvents(player)
     end
+
+    -- The local player's own team changes must refresh ally/enemy colors and aim targets too.
+    _MP.hookLocalPlayerTeamEvents = function()
+        local localPlayer = _MP.LocalPlayer
+
+        for _, propertyName in ipairs({"Team", "TeamColor", "Neutral"}) do
+            _MP.addPlayerConnection(localPlayer, localPlayer:GetPropertyChangedSignal(propertyName):Connect(function()
+                _MP.refreshPlayerTeamHighlights(localPlayer)
+            end))
+        end
+
+        _MP.hookTeamAttributeEvents(localPlayer, localPlayer)
+        if localPlayer.Character then
+            _MP.hookTeamAttributeEvents(localPlayer, localPlayer.Character)
+        end
+
+        _MP.addPlayerConnection(localPlayer, localPlayer.CharacterAdded:Connect(function(character)
+            _MP.hookTeamAttributeEvents(localPlayer, character)
+            task.defer(function()
+                _MP.refreshPlayerTeamHighlights(localPlayer)
+            end)
+        end))
+        _MP.addPlayerConnection(localPlayer, localPlayer.CharacterRemoving:Connect(function(character)
+            _MP.disconnectInstanceConnections(character)
+        end))
+    end
+    _MP.hookLocalPlayerTeamEvents()
 
 
 
@@ -2660,7 +2700,15 @@ _MP.initialize = function()
             _MP.disconnectConnection(_MP.antiAFKConnection)
             _MP.antiAFKConnection = nil
         end
+
+        local virtualInput = _MP.antiAFKVirtualInput
         _MP.antiAFKVirtualInput = nil
+        if virtualInput then
+            _MP.safeCall("destroy Anti-AFK virtual input", function()
+                virtualInput:Destroy()
+            end)
+        end
+
         _MP.setButtonState(_MP.antiAFKButton, false, "Anti-AFK: OFF")
     end
     _MP.startAntiAFK = function()
