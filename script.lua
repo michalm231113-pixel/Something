@@ -705,7 +705,7 @@ _MP.initialize = function()
     _MP.separator.Parent = _MP.separatorSlot
     _MP.localButtonCount += 1
     _MP.flySpeedInput = _MP.createNumberBox("FlySpeed", _MP.state.FlySpeed)
-    _MP.antiAFKButton = _MP.createLocalButton("AFK Alert: OFF", _MP.CONFIG.FeatureKeys.AntiAFK)
+    _MP.antiAFKButton = _MP.createLocalButton("Anti-AFK: OFF", _MP.CONFIG.FeatureKeys.AntiAFK)
     _MP.clickTPButton = _MP.createLocalButton("Click TP: OFF", _MP.CONFIG.FeatureKeys.ClickTP)
     _MP.fullBrightButton = _MP.createLocalButton("FullBright: OFF", _MP.CONFIG.FeatureKeys.FullBright)
     _MP.performanceHeader = Instance.new("TextLabel")
@@ -2493,30 +2493,93 @@ _MP.initialize = function()
         end)
     end))
     _MP.antiAFKConnection = nil
+    _MP.antiAFKVirtualInput = nil
+    _MP.sendAntiAFKActivity = function()
+        local virtualInput = _MP.antiAFKVirtualInput
+        if not virtualInput then
+            return false
+        end
+
+        local moved = false
+        local ok, result = pcall(function()
+            if _MP.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+                virtualInput:SendMouseDelta(Vector2.new(1, 0))
+                moved = true
+                task.wait(0.05)
+                virtualInput:SendMouseDelta(Vector2.new(-1, 0))
+            else
+                local originalPosition = _MP.UserInputService:GetMouseLocation()
+                local camera = workspace.CurrentCamera
+                local viewportSize = camera and camera.ViewportSize or Vector2.new(1920, 1080)
+                local targetX = originalPosition.X + 1
+
+                if targetX >= viewportSize.X then
+                    targetX = math.max(0, originalPosition.X - 1)
+                end
+
+                local targetPosition = Vector2.new(targetX, originalPosition.Y)
+                virtualInput:SendMousePosition(targetPosition)
+                moved = true
+                task.wait(0.05)
+
+                -- Restore the cursor when possible; the activity event has already been sent.
+                pcall(function()
+                    virtualInput:SendMousePosition(originalPosition)
+                end)
+            end
+        end)
+
+        if not ok then
+            warn("[MegaPanel V14] Anti-AFK input failed:", result)
+            return moved
+        end
+
+        return true
+    end
     _MP.stopAntiAFK = function()
         _MP.state.AntiAFK = false
         if _MP.antiAFKConnection then
             _MP.disconnectConnection(_MP.antiAFKConnection)
             _MP.antiAFKConnection = nil
         end
-        _MP.setButtonState(_MP.antiAFKButton, false, "AFK Alert: OFF")
+        _MP.antiAFKVirtualInput = nil
+        _MP.setButtonState(_MP.antiAFKButton, false, "Anti-AFK: OFF")
     end
     _MP.startAntiAFK = function()
         if _MP.antiAFKConnection then
             _MP.disconnectConnection(_MP.antiAFKConnection)
             _MP.antiAFKConnection = nil
         end
+
+        _MP.antiAFKVirtualInput = _MP.safeCall("create Anti-AFK virtual input", function()
+            return _MP.UserInputService:CreateVirtualInput()
+        end)
+
+        if not _MP.antiAFKVirtualInput then
+            _MP.state.AntiAFK = false
+            _MP.setButtonState(_MP.antiAFKButton, false, "Anti-AFK: ERROR")
+            warn("[MegaPanel V14] Anti-AFK could not create VirtualInput in this runtime.")
+            return
+        end
+
         _MP.state.AntiAFK = true
         _MP.antiAFKConnection = _MP.LocalPlayer.Idled:Connect(function(idleTime)
             if not _MP.state.AntiAFK or _MP.destroyed then
                 return
             end
-            warn(("[MegaPanel V14] AFK detected after %.0f seconds. Roblox may disconnect idle players automatically.")
-                :format(idleTime or 0))
-            _MP.stopAntiAFK()
+
+            local inputSent = _MP.sendAntiAFKActivity()
+            if inputSent then
+                print(("[MegaPanel V14] Anti-AFK activity sent after %.0f seconds idle.")
+                    :format(idleTime or 0))
+            else
+                warn(("[MegaPanel V14] Anti-AFK could not send activity after %.0f seconds idle.")
+                    :format(idleTime or 0))
+            end
         end)
+
         _MP.addConnection(_MP.antiAFKConnection)
-        _MP.setButtonState(_MP.antiAFKButton, true, "AFK Alert: ON")
+        _MP.setButtonState(_MP.antiAFKButton, true, "Anti-AFK: ON")
     end
     _MP.setAntiAFK = function(enabled)
         if enabled then
