@@ -406,24 +406,24 @@ Panel.initialize = function()
     Panel.applySciFiSurface(Panel.mainFrame)
     Panel.title = Instance.new("TextLabel")
     Panel.title.Name = "Title"
-    Panel.title.Size = UDim2.new(1, -54, 0, 38)
-    Panel.title.Position = UDim2.fromOffset(12, 8)
+    Panel.title.Size = UDim2.new(1, -54, 0, 26)
+    Panel.title.Position = UDim2.fromOffset(12, 6)
     Panel.title.BackgroundTransparency = 1
     Panel.title.Text = "MEGA PANEL V14"
     Panel.title.TextColor3 = Color3.fromRGB(217, 95, 2)
-    Panel.title.TextSize = 20
+    Panel.title.TextSize = 18
     Panel.title.Font = Enum.Font.GothamBold
     Panel.title.TextXAlignment = Enum.TextXAlignment.Left
     Panel.title.ZIndex = 1001
     Panel.title.Parent = Panel.mainFrame
     Panel.versionLabel = Instance.new("TextLabel")
     Panel.versionLabel.Name = "VersionLabel"
-    Panel.versionLabel.Size = UDim2.new(1, -24, 0, 20)
-    Panel.versionLabel.Position = UDim2.fromOffset(12, 43)
+    Panel.versionLabel.Size = UDim2.new(1, -24, 0, 14)
+    Panel.versionLabel.Position = UDim2.fromOffset(12, 31)
     Panel.versionLabel.BackgroundTransparency = 1
     Panel.versionLabel.Text = "COSMIC • V14 • LOCAL"
     Panel.versionLabel.TextColor3 = Panel.CONFIG.UI.Gray
-    Panel.versionLabel.TextSize = 11
+    Panel.versionLabel.TextSize = 9
     Panel.versionLabel.Font = Enum.Font.Gotham
     Panel.versionLabel.TextXAlignment = Enum.TextXAlignment.Left
     Panel.versionLabel.ZIndex = 1001
@@ -444,12 +444,12 @@ Panel.initialize = function()
     Panel.addStroke(Panel.closeButton, Color3.fromRGB(255, 255, 255), 0.42, 1)
     Panel.targetStatus = Instance.new("TextLabel")
     Panel.targetStatus.Name = "TargetStatus"
-    Panel.targetStatus.Size = UDim2.new(1, -24, 0, 28)
-    Panel.targetStatus.Position = UDim2.fromOffset(12, 72)
+    Panel.targetStatus.Size = UDim2.new(1, -24, 0, 22)
+    Panel.targetStatus.Position = UDim2.fromOffset(12, 51)
     Panel.targetStatus.BackgroundColor3 = Panel.CONFIG.UI.Darker
     Panel.targetStatus.Text = "TARGET: NONE"
     Panel.targetStatus.TextColor3 = Panel.CONFIG.UI.Gray
-    Panel.targetStatus.TextSize = 12
+    Panel.targetStatus.TextSize = 10
     Panel.targetStatus.Font = Enum.Font.GothamBold
     Panel.targetStatus.TextXAlignment = Enum.TextXAlignment.Left
     Panel.targetStatus.ZIndex = 1001
@@ -553,7 +553,20 @@ Panel.initialize = function()
     end
     Panel.createMainButton = function(text, keyCode)
         local button = Panel.createButton(Panel.mainFrame, text, keyCode)
-        button.Position = UDim2.fromOffset(12, 108 + ((Panel.buttonIndex - 1) * 46))
+        button.Size = UDim2.new(1, -24, 0, 36)
+        button.Position = UDim2.fromOffset(12, 78 + ((Panel.buttonIndex - 1) * 40))
+
+        local buttonText = button:FindFirstChild("Text")
+        if buttonText then
+            buttonText.TextSize = 12
+        end
+
+        local hotkey = button:FindFirstChild("Hotkey")
+        if hotkey then
+            hotkey.Size = UDim2.fromOffset(38, 22)
+            hotkey.TextSize = 9
+        end
+
         return button
     end
     Panel.infiniteJumpButton = Panel.createMainButton("Inf. Jump: OFF", Panel.CONFIG.FeatureKeys.InfiniteJump)
@@ -565,19 +578,156 @@ Panel.initialize = function()
     Panel.playerTPButton = Panel.createMainButton("Player TP", Panel.CONFIG.FeatureKeys.PlayerTP)
     Panel.localPlayerButton = Panel.createMainButton("LocalPlayer", Panel.CONFIG.FeatureKeys.LocalPlayer)
     Panel.aimLabButton = Panel.createMainButton("Aim Lab Settings", Panel.CONFIG.FeatureKeys.AimbotSettings)
+    Panel.settingsButton = Panel.createMainButton("Settings", nil)
     Panel.noteLabel = Instance.new("TextLabel")
     Panel.noteLabel.Name = "Note"
-    Panel.noteLabel.Size = UDim2.new(1, -24, 0, 50)
-    Panel.noteLabel.Position = UDim2.new(0, 12, 1, -58)
+    Panel.noteLabel.Size = UDim2.new(1, -24, 0, 18)
+    Panel.noteLabel.Position = UDim2.new(0, 12, 1, -28)
     Panel.noteLabel.BackgroundTransparency = 1
-    Panel.noteLabel.Text = "C = next target\nF1 = show / hide panel"
+    Panel.noteLabel.Text = "C: Next target   •   F1: Show / hide"
     Panel.noteLabel.TextColor3 = Panel.CONFIG.UI.Gray
-    Panel.noteLabel.TextSize = 11
+    Panel.noteLabel.TextSize = 9
     Panel.noteLabel.Font = Enum.Font.Gotham
     Panel.noteLabel.TextXAlignment = Enum.TextXAlignment.Left
-    Panel.noteLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+    Panel.noteLabel.TextYAlignment = Enum.TextYAlignment.Center
+    Panel.noteLabel.TextTruncate = Enum.TextTruncate.AtEnd
     Panel.noteLabel.ZIndex = 1001
     Panel.noteLabel.Parent = Panel.mainFrame
+
+    Panel.settingsFrame = Instance.new("Frame")
+    Panel.settingsFrame.Name = "SettingsPanel"
+    Panel.settingsFrame.Size = UDim2.fromOffset(Panel.CONFIG.UI.MainSize.X, Panel.CONFIG.UI.MainSize.Y)
+    Panel.settingsFrame.Position = UDim2.fromOffset(
+        Panel.CONFIG.UI.MainPosition.X.Offset + Panel.CONFIG.UI.MainSize.X + 12,
+        Panel.CONFIG.UI.MainPosition.Y.Offset
+    )
+    Panel.settingsFrame.BackgroundColor3 = Panel.CONFIG.UI.Panel
+    Panel.settingsFrame.BorderSizePixel = 0
+    Panel.settingsFrame.Visible = false
+    Panel.settingsFrame.ZIndex = 880
+    Panel.settingsFrame.Parent = Panel.gui
+    Panel.addCorner(Panel.settingsFrame, Panel.CONFIG.UI.CornerRadius)
+    Panel.applySciFiSurface(Panel.settingsFrame)
+
+    Panel.settingsTitle = Instance.new("TextLabel")
+    Panel.settingsTitle.Name = "SettingsTitle"
+    Panel.settingsTitle.Size = UDim2.new(1, -54, 0, 34)
+    Panel.settingsTitle.Position = UDim2.fromOffset(12, 8)
+    Panel.settingsTitle.BackgroundTransparency = 1
+    Panel.settingsTitle.Text = "SETTINGS"
+    Panel.settingsTitle.TextColor3 = Panel.CONFIG.UI.Orange
+    Panel.settingsTitle.TextSize = 18
+    Panel.settingsTitle.Font = Enum.Font.GothamBold
+    Panel.settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+    Panel.settingsTitle.ZIndex = 881
+    Panel.settingsTitle.Parent = Panel.settingsFrame
+
+    Panel.settingsCloseButton = Instance.new("TextButton")
+    Panel.settingsCloseButton.Name = "CloseSettings"
+    Panel.settingsCloseButton.Size = UDim2.fromOffset(32, 32)
+    Panel.settingsCloseButton.Position = UDim2.new(1, -42, 0, 8)
+    Panel.settingsCloseButton.BackgroundColor3 = Panel.CONFIG.UI.Button
+    Panel.settingsCloseButton.Text = "X"
+    Panel.settingsCloseButton.TextColor3 = Panel.CONFIG.UI.White
+    Panel.settingsCloseButton.TextSize = 16
+    Panel.settingsCloseButton.Font = Enum.Font.GothamBold
+    Panel.settingsCloseButton.AutoButtonColor = false
+    Panel.settingsCloseButton.ZIndex = 885
+    Panel.settingsCloseButton.Parent = Panel.settingsFrame
+    Panel.addCorner(Panel.settingsCloseButton, 7)
+    Panel.addStroke(Panel.settingsCloseButton, Color3.fromRGB(255, 255, 255), 0.42, 1)
+
+    Panel.settingsScroll = Instance.new("ScrollingFrame")
+    Panel.settingsScroll.Name = "SettingsScroll"
+    Panel.settingsScroll.Size = UDim2.new(1, -16, 1, -54)
+    Panel.settingsScroll.Position = UDim2.fromOffset(8, 46)
+    Panel.settingsScroll.BackgroundTransparency = 1
+    Panel.settingsScroll.BorderSizePixel = 0
+    Panel.settingsScroll.ScrollBarThickness = 4
+    Panel.settingsScroll.ScrollBarImageColor3 = Panel.CONFIG.UI.Orange
+    Panel.settingsScroll.CanvasSize = UDim2.fromOffset(0, 0)
+    Panel.settingsScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+    Panel.settingsScroll.ZIndex = 881
+    Panel.settingsScroll.Parent = Panel.settingsFrame
+
+    Panel.settingsLayout = Instance.new("UIListLayout")
+    Panel.settingsLayout.Padding = UDim.new(0, 8)
+    Panel.settingsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    Panel.settingsLayout.Parent = Panel.settingsScroll
+    Panel.addPadding(Panel.settingsScroll, 4, 4, 4, 8)
+
+    Panel.settingsSectionIndex = 0
+    Panel.createSettingsSection = function(title, description, height)
+        Panel.settingsSectionIndex += 1
+
+        local section = Instance.new("Frame")
+        section.Name = "SettingsSection_" .. Panel.settingsSectionIndex
+        section.Size = UDim2.new(1, -8, 0, height or 72)
+        section.BackgroundColor3 = Panel.CONFIG.UI.Button
+        section.BorderSizePixel = 0
+        section.LayoutOrder = Panel.settingsSectionIndex
+        section.ZIndex = 882
+        section.Parent = Panel.settingsScroll
+        Panel.addCorner(section, 8)
+        Panel.addStroke(section, Color3.fromRGB(255, 255, 255), 0.72, 1)
+
+        local accent = Instance.new("Frame")
+        accent.Name = "OrangeAccent"
+        accent.Size = UDim2.new(0, 3, 1, -16)
+        accent.Position = UDim2.fromOffset(5, 8)
+        accent.BackgroundColor3 = Panel.CONFIG.UI.Orange
+        accent.BorderSizePixel = 0
+        accent.ZIndex = 883
+        accent.Parent = section
+        Panel.addCorner(accent, 2)
+
+        local titleLabel = Instance.new("TextLabel")
+        titleLabel.Name = "Title"
+        titleLabel.Size = UDim2.new(1, -24, 0, 20)
+        titleLabel.Position = UDim2.fromOffset(14, 7)
+        titleLabel.BackgroundTransparency = 1
+        titleLabel.Text = title
+        titleLabel.TextColor3 = Panel.CONFIG.UI.White
+        titleLabel.TextSize = 12
+        titleLabel.Font = Enum.Font.GothamBold
+        titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+        titleLabel.ZIndex = 883
+        titleLabel.Parent = section
+
+        if description and description ~= "" then
+            local descriptionLabel = Instance.new("TextLabel")
+            descriptionLabel.Name = "Description"
+            descriptionLabel.Size = UDim2.new(1, -24, 0, 30)
+            descriptionLabel.Position = UDim2.fromOffset(14, 29)
+            descriptionLabel.BackgroundTransparency = 1
+            descriptionLabel.Text = description
+            descriptionLabel.TextColor3 = Panel.CONFIG.UI.Gray
+            descriptionLabel.TextSize = 10
+            descriptionLabel.Font = Enum.Font.Gotham
+            descriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
+            descriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
+            descriptionLabel.TextWrapped = true
+            descriptionLabel.ZIndex = 883
+            descriptionLabel.Parent = section
+        end
+
+        return section
+    end
+
+    Panel.createSettingsSection(
+        "Color of panels",
+        "Customize the panel backgrounds and accent colors.",
+        72
+    )
+
+    Panel.updateSettingsCanvas = function()
+        if Panel.settingsScroll and Panel.settingsLayout then
+            Panel.settingsScroll.CanvasSize = UDim2.fromOffset(0, Panel.settingsLayout.AbsoluteContentSize.Y + 16)
+        end
+    end
+    Panel.addConnection(Panel.settingsLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(Panel.updateSettingsCanvas))
+    Panel.updateSettingsCanvas()
+
     Panel.localFrame = Instance.new("Frame")
     Panel.localFrame.Name = "LocalPlayerPanel"
     Panel.localFrame.Size = UDim2.fromOffset(Panel.CONFIG.UI.LocalSize.X, Panel.CONFIG.UI.LocalSize.Y)
@@ -1153,12 +1303,14 @@ Panel.initialize = function()
     Panel.localWasVisibleBeforeGuiHide = false
     Panel.playerTPWasVisibleBeforeGuiHide = false
     Panel.aimLabWasVisibleBeforeGuiHide = false
+    Panel.settingsWasVisibleBeforeGuiHide = false
     Panel.toggleGuiVisibility = function()
         if Panel.guiVisible then
             Panel.guiVisible = false
             Panel.localWasVisibleBeforeGuiHide = Panel.panelTargetVisibility[Panel.localFrame] == true or Panel.localFrame.Visible
             Panel.playerTPWasVisibleBeforeGuiHide = Panel.panelTargetVisibility[Panel.playerTPFrame] == true or Panel.playerTPFrame.Visible
             Panel.aimLabWasVisibleBeforeGuiHide = Panel.panelTargetVisibility[Panel.aimLabFrame] == true or Panel.aimLabFrame.Visible
+            Panel.settingsWasVisibleBeforeGuiHide = Panel.panelTargetVisibility[Panel.settingsFrame] == true or Panel.settingsFrame.Visible
             Panel.animatePanel(Panel.mainFrame, false)
             if Panel.localWasVisibleBeforeGuiHide then
                 Panel.animatePanel(Panel.localFrame, false)
@@ -1168,6 +1320,9 @@ Panel.initialize = function()
             end
             if Panel.aimLabWasVisibleBeforeGuiHide then
                 Panel.animatePanel(Panel.aimLabFrame, false)
+            end
+            if Panel.settingsWasVisibleBeforeGuiHide then
+                Panel.animatePanel(Panel.settingsFrame, false)
             end
             task.delay(0.42, function()
                 if not Panel.guiVisible and Panel.gui and Panel.gui.Parent then
@@ -1186,6 +1341,9 @@ Panel.initialize = function()
             end
             if Panel.aimLabWasVisibleBeforeGuiHide then
                 Panel.animatePanel(Panel.aimLabFrame, true)
+            end
+            if Panel.settingsWasVisibleBeforeGuiHide then
+                Panel.animatePanel(Panel.settingsFrame, true)
             end
         end
     end
@@ -2589,11 +2747,40 @@ Panel.initialize = function()
         task.defer(Panel.updatePlayerTPList)
     end))
     Panel.updatePlayerTPList()
+    Panel.toggleSidePanel = function(panel)
+        local isOpening = Panel.panelTargetVisibility[panel]
+        if isOpening == nil then
+            isOpening = panel.Visible
+        end
+
+        if not isOpening then
+            for _, otherPanel in ipairs({Panel.localFrame, Panel.playerTPFrame, Panel.settingsFrame}) do
+                if otherPanel ~= panel then
+                    local otherIsOpen = Panel.panelTargetVisibility[otherPanel]
+                    if otherIsOpen == nil then
+                        otherIsOpen = otherPanel.Visible
+                    end
+                    if otherIsOpen then
+                        Panel.animatePanel(otherPanel, false)
+                    end
+                end
+            end
+        end
+
+        Panel.togglePanel(panel)
+    end
+
     Panel.addConnection(Panel.playerTPButton.MouseButton1Click:Connect(function()
-        Panel.togglePanel(Panel.playerTPFrame)
+        Panel.toggleSidePanel(Panel.playerTPFrame)
     end))
     Panel.addConnection(Panel.localPlayerButton.MouseButton1Click:Connect(function()
-        Panel.togglePanel(Panel.localFrame)
+        Panel.toggleSidePanel(Panel.localFrame)
+    end))
+    Panel.addConnection(Panel.settingsButton.MouseButton1Click:Connect(function()
+        Panel.toggleSidePanel(Panel.settingsFrame)
+    end))
+    Panel.addConnection(Panel.settingsCloseButton.MouseButton1Click:Connect(function()
+        Panel.animatePanel(Panel.settingsFrame, false)
     end))
     Panel.mouse = Panel.LocalPlayer:GetMouse()
     Panel.mouseIsOverOurGui = function()
@@ -2815,6 +3002,7 @@ Panel.initialize = function()
     Panel.makeDraggable(Panel.localTitle, Panel.localFrame)
     Panel.makeDraggable(Panel.playerTPTitle, Panel.playerTPFrame)
     Panel.makeDraggable(Panel.aimLabTitle, Panel.aimLabFrame)
+    Panel.makeDraggable(Panel.settingsTitle, Panel.settingsFrame)
     Panel.setupMovementWatchers = function()
         if not Panel.Humanoid then
             return
@@ -3173,6 +3361,9 @@ Panel.initialize = function()
         end
         if Panel.aimLabFrame.Visible then
             Panel.animatePanel(Panel.aimLabFrame, false)
+        end
+        if Panel.settingsFrame.Visible then
+            Panel.animatePanel(Panel.settingsFrame, false)
         end
         Panel.aimLabFOVCircle.Visible = false
         task.delay(0.42, Panel.cleanup)
