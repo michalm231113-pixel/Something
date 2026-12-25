@@ -78,7 +78,7 @@ Panel.initialize = function()
             ButtonHover = Color3.fromRGB(112, 112, 112),
             Stud = Color3.fromRGB(112, 116, 124),
             White = Color3.fromRGB(245, 245, 245),
-            Gray = Color3.fromRGB(177, 177, 177),
+            Gray = Color3.fromRGB(205, 205, 205),
             Green = Color3.fromRGB(60, 220, 110),
             Red = Color3.fromRGB(235, 70, 70),
             Yellow = Color3.fromRGB(255, 225, 60),
@@ -130,9 +130,6 @@ Panel.initialize = function()
         Noclip = {
             RefreshInterval = 0.08,
         },
-        Bhop = {
-            Interval = 0.1,
-        },
         AntiAFK = {
             ClickDelay = 0.15,
         },
@@ -144,7 +141,6 @@ Panel.initialize = function()
             Fly = Enum.KeyCode.F,
             InfiniteJump = Enum.KeyCode.Z,
             Noclip = Enum.KeyCode.T,
-            Bhop = Enum.KeyCode.B,
             Aimbot = Enum.KeyCode.X,
             NextTarget = Enum.KeyCode.C,
             AimbotSettings = Enum.KeyCode.RightAlt,
@@ -168,7 +164,6 @@ Panel.initialize = function()
         InfiniteJump = false,
         Flying = false,
         Noclip = false,
-        Bhop = false,
         Aimbot = false,
         Highlight = true,
         FullBright = false,
@@ -298,7 +293,6 @@ Panel.initialize = function()
         "MegaPanelV13_Fly",
         "MegaPanelV13_InfiniteJump",
         "MegaPanelV13_Noclip",
-        "MegaPanelV13_Bhop",
         "MegaPanelV13_Aimbot",
         "MegaPanelV13_NextTarget",
         "MegaPanelV13_Highlight",
@@ -569,14 +563,13 @@ Panel.initialize = function()
 
         return button
     end
-    Panel.infiniteJumpButton = Panel.createMainButton("Inf. Jump: OFF", Panel.CONFIG.FeatureKeys.InfiniteJump)
-    Panel.flyButton = Panel.createMainButton("Flying: OFF", Panel.CONFIG.FeatureKeys.Fly)
+    Panel.infiniteJumpButton = Panel.createMainButton("Infinite Jump: OFF", Panel.CONFIG.FeatureKeys.InfiniteJump)
+    Panel.flyButton = Panel.createMainButton("Fly: OFF", Panel.CONFIG.FeatureKeys.Fly)
     Panel.aimbotButton = Panel.createMainButton("Aim Assist: OFF", Panel.CONFIG.FeatureKeys.Aimbot)
     Panel.noclipButton = Panel.createMainButton("Noclip: OFF", Panel.CONFIG.FeatureKeys.Noclip)
-    Panel.bhopButton = Panel.createMainButton("Bhop: OFF", Panel.CONFIG.FeatureKeys.Bhop)
     Panel.highlightButton = Panel.createMainButton("Highlight: ON", Panel.CONFIG.FeatureKeys.Highlight)
-    Panel.playerTPButton = Panel.createMainButton("Player TP", Panel.CONFIG.FeatureKeys.PlayerTP)
-    Panel.localPlayerButton = Panel.createMainButton("LocalPlayer", Panel.CONFIG.FeatureKeys.LocalPlayer)
+    Panel.playerTPButton = Panel.createMainButton("Player Teleport", Panel.CONFIG.FeatureKeys.PlayerTP)
+    Panel.localPlayerButton = Panel.createMainButton("Local Player", Panel.CONFIG.FeatureKeys.LocalPlayer)
     Panel.aimLabButton = Panel.createMainButton("Aim Lab Settings", Panel.CONFIG.FeatureKeys.AimbotSettings)
     Panel.settingsButton = Panel.createMainButton("Settings", nil)
     Panel.noteLabel = Instance.new("TextLabel")
@@ -689,8 +682,8 @@ Panel.initialize = function()
         titleLabel.BackgroundTransparency = 1
         titleLabel.Text = title
         titleLabel.TextColor3 = Panel.CONFIG.UI.White
-        titleLabel.TextSize = 12
-        titleLabel.Font = Enum.Font.GothamBold
+        titleLabel.TextSize = 13
+        titleLabel.Font = Enum.Font.GothamMedium
         titleLabel.TextXAlignment = Enum.TextXAlignment.Left
         titleLabel.ZIndex = 883
         titleLabel.Parent = section
@@ -702,8 +695,8 @@ Panel.initialize = function()
             descriptionLabel.Position = UDim2.fromOffset(14, 29)
             descriptionLabel.BackgroundTransparency = 1
             descriptionLabel.Text = description
-            descriptionLabel.TextColor3 = Panel.CONFIG.UI.Gray
-            descriptionLabel.TextSize = 9
+            descriptionLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+            descriptionLabel.TextSize = 11
             descriptionLabel.Font = Enum.Font.Gotham
             descriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
             descriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
@@ -1058,8 +1051,8 @@ Panel.initialize = function()
             button.AutoButtonColor = false
             button.Text = text
             button.TextColor3 = Panel.CONFIG.UI.White
-            button.TextSize = 10
-            button.Font = Enum.Font.GothamBold
+            button.TextSize = 11
+            button.Font = Enum.Font.GothamMedium
             button.ZIndex = 884
             button.Parent = parent
             Panel.addCorner(button, 7)
@@ -1096,8 +1089,8 @@ Panel.initialize = function()
         Panel.themeStatusLabel.Position = UDim2.fromOffset(14, 53)
         Panel.themeStatusLabel.BackgroundTransparency = 1
         Panel.themeStatusLabel.TextColor3 = Panel.CONFIG.UI.Gray
-        Panel.themeStatusLabel.TextSize = 9
-        Panel.themeStatusLabel.Font = Enum.Font.GothamBold
+        Panel.themeStatusLabel.TextSize = 10
+        Panel.themeStatusLabel.Font = Enum.Font.Gotham
         Panel.themeStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
         Panel.themeStatusLabel.ZIndex = 883
         Panel.themeStatusLabel.Parent = Panel.themeSection
@@ -1139,7 +1132,7 @@ Panel.initialize = function()
             Panel.addCorner(marker, 2)
 
             button.TextXAlignment = Enum.TextXAlignment.Left
-            button.TextSize = 9
+            button.TextSize = 10
             button.Text = "   " .. string.upper(themeName)
             Panel.themeButtons[themeName] = button
 
@@ -1160,8 +1153,8 @@ Panel.initialize = function()
         Panel.accentStatusLabel.Position = UDim2.fromOffset(14, 53)
         Panel.accentStatusLabel.BackgroundTransparency = 1
         Panel.accentStatusLabel.TextColor3 = Panel.CONFIG.UI.Gray
-        Panel.accentStatusLabel.TextSize = 9
-        Panel.accentStatusLabel.Font = Enum.Font.GothamBold
+        Panel.accentStatusLabel.TextSize = 10
+        Panel.accentStatusLabel.Font = Enum.Font.Gotham
         Panel.accentStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
         Panel.accentStatusLabel.ZIndex = 883
         Panel.accentStatusLabel.Parent = Panel.accentSection
@@ -1176,7 +1169,7 @@ Panel.initialize = function()
                 UDim2.fromOffset(13 + ((index - 1) * 40), 76)
             )
             button.Text = preset.Short
-            button.TextSize = 8
+            button.TextSize = 9
             button.TextYAlignment = Enum.TextYAlignment.Bottom
             button.TextColor3 = Panel.CONFIG.UI.White
             button:SetAttribute("AccentChoice", preset.Name)
@@ -1210,7 +1203,7 @@ Panel.initialize = function()
             UDim2.new(1, -24, 0, 28),
             UDim2.fromOffset(12, 58)
         )
-        Panel.studsButton.TextSize = 9
+        Panel.studsButton.TextSize = 10
         Panel.addConnection(Panel.studsButton.MouseButton1Click:Connect(function()
             Panel.Appearance.ShowStuds = not Panel.Appearance.ShowStuds
             Panel.applyVisualSettings()
@@ -1224,8 +1217,8 @@ Panel.initialize = function()
         Panel.cornerLabel.BackgroundTransparency = 1
         Panel.cornerLabel.Text = "CORNER SHAPE"
         Panel.cornerLabel.TextColor3 = Panel.CONFIG.UI.Gray
-        Panel.cornerLabel.TextSize = 9
-        Panel.cornerLabel.Font = Enum.Font.GothamBold
+        Panel.cornerLabel.TextSize = 10
+        Panel.cornerLabel.Font = Enum.Font.Gotham
         Panel.cornerLabel.TextXAlignment = Enum.TextXAlignment.Left
         Panel.cornerLabel.ZIndex = 883
         Panel.cornerLabel.Parent = Panel.visualSection
@@ -1264,7 +1257,7 @@ Panel.initialize = function()
             UDim2.new(1, -24, 0, 26),
             UDim2.fromOffset(12, 140)
         )
-        Panel.resetAppearanceButton.TextSize = 9
+        Panel.resetAppearanceButton.TextSize = 10
         Panel.addConnection(Panel.resetAppearanceButton.MouseButton1Click:Connect(function()
             Panel.Appearance.ThemeName = "Cosmic"
             Panel.Appearance.AccentName = "Orange"
@@ -1330,8 +1323,8 @@ Panel.initialize = function()
         Panel.textScaleStatus.Position = UDim2.fromOffset(14, 53)
         Panel.textScaleStatus.BackgroundTransparency = 1
         Panel.textScaleStatus.TextColor3 = Panel.CONFIG.UI.Gray
-        Panel.textScaleStatus.TextSize = 9
-        Panel.textScaleStatus.Font = Enum.Font.GothamBold
+        Panel.textScaleStatus.TextSize = 10
+        Panel.textScaleStatus.Font = Enum.Font.Gotham
         Panel.textScaleStatus.TextXAlignment = Enum.TextXAlignment.Left
         Panel.textScaleStatus.ZIndex = 883
         Panel.textScaleStatus.Parent = Panel.textSection
@@ -1368,8 +1361,8 @@ Panel.initialize = function()
         Panel.animationStatus.Position = UDim2.fromOffset(14, 53)
         Panel.animationStatus.BackgroundTransparency = 1
         Panel.animationStatus.TextColor3 = Panel.CONFIG.UI.Gray
-        Panel.animationStatus.TextSize = 9
-        Panel.animationStatus.Font = Enum.Font.GothamBold
+        Panel.animationStatus.TextSize = 10
+        Panel.animationStatus.Font = Enum.Font.Gotham
         Panel.animationStatus.TextXAlignment = Enum.TextXAlignment.Left
         Panel.animationStatus.ZIndex = 883
         Panel.animationStatus.Parent = Panel.motionSection
@@ -1401,8 +1394,8 @@ Panel.initialize = function()
         Panel.backgroundStatus.Position = UDim2.fromOffset(14, 53)
         Panel.backgroundStatus.BackgroundTransparency = 1
         Panel.backgroundStatus.TextColor3 = Panel.CONFIG.UI.Gray
-        Panel.backgroundStatus.TextSize = 9
-        Panel.backgroundStatus.Font = Enum.Font.GothamBold
+        Panel.backgroundStatus.TextSize = 10
+        Panel.backgroundStatus.Font = Enum.Font.Gotham
         Panel.backgroundStatus.TextXAlignment = Enum.TextXAlignment.Left
         Panel.backgroundStatus.ZIndex = 883
         Panel.backgroundStatus.Parent = Panel.backgroundSection
@@ -1669,7 +1662,7 @@ Panel.initialize = function()
     Panel.playerTPTitle.Size = UDim2.new(1, -20, 0, 34)
     Panel.playerTPTitle.Position = UDim2.fromOffset(10, 8)
     Panel.playerTPTitle.BackgroundTransparency = 1
-    Panel.playerTPTitle.Text = "PLAYER TP"
+    Panel.playerTPTitle.Text = "PLAYER TELEPORT"
     Panel.playerTPTitle.TextColor3 = Color3.fromRGB(217, 95, 2)
     Panel.playerTPTitle.TextSize = 18
     Panel.playerTPTitle.Font = Enum.Font.GothamBold
@@ -2241,7 +2234,7 @@ Panel.initialize = function()
     end))
     Panel.setInfiniteJump = function(enabled)
         Panel.state.InfiniteJump = enabled
-        Panel.setButtonState(Panel.infiniteJumpButton, enabled, "Inf. Jump: " .. (enabled and "ON" or "OFF"))
+        Panel.setButtonState(Panel.infiniteJumpButton, enabled, "Infinite Jump: " .. (enabled and "ON" or "OFF"))
     end
     Panel.addConnection(Panel.UserInputService.JumpRequest:Connect(function()
         if not Panel.state.InfiniteJump or not Panel.isCharacterReady() then
@@ -2253,16 +2246,6 @@ Panel.initialize = function()
     end))
     Panel.addConnection(Panel.infiniteJumpButton.MouseButton1Click:Connect(function()
         Panel.setInfiniteJump(not Panel.state.InfiniteJump)
-    end))
-    Panel.lastBhopTime = 0
-    Panel.setBhop = function(enabled)
-        Panel.state.Bhop = enabled
-        Panel.setButtonState(Panel.bhopButton, enabled, "Bhop: " .. (enabled and "ON" or "OFF"))
-    end
-    Panel.addConnection(Panel.bhopButton.MouseButton1Click:Connect(function()
-        Panel.safeCall("toggle Bhop", function()
-            Panel.setBhop(not Panel.state.Bhop)
-        end)
     end))
     Panel.noclipOriginal = {}
     Panel.applyNoclipToCharacter = function()
@@ -3876,14 +3859,6 @@ Panel.initialize = function()
                 Panel.lastNoclipUpdate = os.clock()
                 Panel.applyNoclipToCharacter()
             end
-            if Panel.state.Bhop
-                and Panel.isCharacterReady()
-                and os.clock() - Panel.lastBhopTime >= Panel.CONFIG.Bhop.Interval
-                and Panel.Humanoid.FloorMaterial ~= Enum.Material.Air then
-                Panel.lastBhopTime = os.clock()
-                Panel.Humanoid.Jump = true
-                Panel.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-            end
             if Panel.isCharacterReady() then
                 if Panel.state.WalkSpeedEnabled and not Panel.state.Flying then
                     Panel.Humanoid.WalkSpeed = Panel.state.WalkSpeed
@@ -3936,9 +3911,6 @@ Panel.initialize = function()
     Panel.bindKey("MegaPanelV13_Noclip", Panel.CONFIG.FeatureKeys.Noclip, function()
         Panel.setNoclip(not Panel.state.Noclip)
     end)
-    Panel.bindKey("MegaPanelV13_Bhop", Panel.CONFIG.FeatureKeys.Bhop, function()
-        Panel.setBhop(not Panel.state.Bhop)
-    end)
     Panel.bindKey("MegaPanelV13_Aimbot", Panel.CONFIG.FeatureKeys.Aimbot, function()
         Panel.setAimbot(not Panel.state.Aimbot)
     end)
@@ -3973,12 +3945,11 @@ Panel.initialize = function()
     Panel.setupCharacter(Panel.Character)
     Panel.setupMovementWatchers()
     Panel.safeCall("initial highlight refresh", Panel.refreshHighlights)
-    Panel.setButtonState(Panel.infiniteJumpButton, Panel.state.InfiniteJump, "Inf. Jump: " .. (Panel.state.InfiniteJump and "ON" or "OFF"))
-    Panel.setButtonState(Panel.flyButton, Panel.state.Flying, "Flying: " .. (Panel.state.Flying and "ON" or "OFF"))
+    Panel.setButtonState(Panel.infiniteJumpButton, Panel.state.InfiniteJump, "Infinite Jump: " .. (Panel.state.InfiniteJump and "ON" or "OFF"))
+    Panel.setButtonState(Panel.flyButton, Panel.state.Flying, "Fly: " .. (Panel.state.Flying and "ON" or "OFF"))
     Panel.setButtonState(Panel.aimbotButton, Panel.state.Aimbot, "Aim Assist: " .. (Panel.state.Aimbot and "ON" or "OFF"))
     Panel.refreshAimLabUI()
     Panel.setButtonState(Panel.noclipButton, Panel.state.Noclip, "Noclip: " .. (Panel.state.Noclip and "ON" or "OFF"))
-    Panel.setButtonState(Panel.bhopButton, Panel.state.Bhop, "Bhop: " .. (Panel.state.Bhop and "ON" or "OFF"))
     Panel.setButtonState(Panel.highlightButton, Panel.state.Highlight, "Highlight: " .. (Panel.state.Highlight and "ON" or "OFF"))
     Panel.setButtonState(Panel.walkSpeedToggle, Panel.state.WalkSpeedEnabled, "WalkSpeed: " .. (Panel.state.WalkSpeedEnabled and "ON" or "OFF"))
     Panel.setButtonState(Panel.jumpPowerToggle, Panel.state.JumpPowerEnabled, "JumpPower: " .. (Panel.state.JumpPowerEnabled and "ON" or "OFF"))
@@ -3993,7 +3964,6 @@ Panel.initialize = function()
         end
         Panel.destroyed = true
         Panel.state.InfiniteJump = false
-        Panel.state.Bhop = false
         Panel.state.Aimbot = false
         Panel.state.CurrentTarget = nil
         Panel.aimLabFOVCircle.Visible = false
