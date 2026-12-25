@@ -3837,6 +3837,23 @@ Panel.initialize = function()
         Panel.autoShootActiveTool = nil
     end
     Panel.setAutoShoot = function(enabled)
+        if enabled then
+            local hasEquippedTool = false
+            if Panel.Character then
+                for _, child in ipairs(Panel.Character:GetChildren()) do
+                    if child:IsA("Tool") then
+                        hasEquippedTool = true
+                        break
+                    end
+                end
+            end
+            if not hasEquippedTool then
+                Panel.state.AutoShoot = false
+                Panel.stopAutoShootInput()
+                Panel.setButtonState(Panel.autoShootButton, false, "Auto Shoot: EQUIP TOOL")
+                return
+            end
+        end
         Panel.state.AutoShoot = enabled
         if not enabled then
             Panel.stopAutoShootInput()
