@@ -730,8 +730,8 @@ Panel.initialize = function()
         Panel.SettingsSaveRemote = nil
         local replicatedStorage = game:GetService("ReplicatedStorage")
         local settingsRemotes = replicatedStorage:WaitForChild("MegaPanelSettings", 5)
-        local loadAppearanceRemote = settingsRemotes and settingsRemotes:FindFirstChild("LoadAppearance")
-        Panel.SettingsSaveRemote = settingsRemotes and settingsRemotes:FindFirstChild("SaveAppearance")
+        local loadAppearanceRemote = settingsRemotes and settingsRemotes:WaitForChild("LoadAppearance", 5)
+        Panel.SettingsSaveRemote = settingsRemotes and settingsRemotes:WaitForChild("SaveAppearance", 5)
         local savedAppearance
         if loadAppearanceRemote and loadAppearanceRemote:IsA("RemoteFunction") then
             local loadOk, result = pcall(function()
