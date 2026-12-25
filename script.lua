@@ -880,7 +880,7 @@ Panel.initialize = function()
         Panel.refreshAppearanceControls = function()
             for themeName, button in pairs(Panel.themeButtons) do
                 local isSelected = Panel.Appearance.ThemeName == themeName
-                button.Text = (isSelected and "✓ " or "") .. string.upper(themeName)
+                button.Text = (isSelected and "✓  " or "    ") .. string.upper(themeName)
                 local stroke = button:FindFirstChildOfClass("UIStroke")
                 if stroke then
                     stroke.Color = isSelected and Panel.CONFIG.UI.Orange or Color3.fromRGB(255, 255, 255)
@@ -957,7 +957,6 @@ Panel.initialize = function()
             button.TextSize = 10
             button.Font = Enum.Font.GothamBold
             button.ZIndex = 884
-            button:SetAttribute("KeepThemeColor", true)
             button.Parent = parent
             Panel.addCorner(button, 7)
             Panel.addStroke(button, Color3.fromRGB(255, 255, 255), 0.55, 1)
@@ -3718,6 +3717,8 @@ Panel.initialize = function()
     Panel.setButtonState(Panel.antiAFKButton, Panel.state.AntiAFK, "Anti-AFK: " .. (Panel.state.AntiAFK and "ON" or "OFF"))
     Panel.setButtonState(Panel.clickTPButton, Panel.state.ClickTP, "Click TP: " .. (Panel.state.ClickTP and "ON" or "OFF"))
     Panel.setButtonState(Panel.fullBrightButton, Panel.state.FullBright, "FullBright: " .. (Panel.state.FullBright and "ON" or "OFF"))
+    Panel.applyVisualSettings()
+    Panel.refreshAppearanceControls()
     Panel.cleanup = function()
         if Panel.destroyed then
             return
