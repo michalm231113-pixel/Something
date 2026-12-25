@@ -839,7 +839,7 @@ Panel.initialize = function()
                                 ColorSequenceKeypoint.new(1, ui.Panel),
                             })
                             object.Transparency = NumberSequence.new(
-                                Panel.Appearance.GradientEnabled and 0 or 1
+                                Panel.Appearance.GradientEnabled and Panel.Appearance.BackgroundTransparency or 1
                             )
                         elseif object:IsA("UIStroke") then
                             object.Enabled = Panel.Appearance.ShowBorders
