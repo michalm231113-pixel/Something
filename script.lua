@@ -1253,15 +1253,6 @@ Panel.initialize = function()
             local color = Color3.fromHSV(hue, saturation, value)
             local hover = color:Lerp(Color3.new(1, 1, 1), 0.18)
 
-            Panel.Appearance.AccentName = "Custom"
-            Panel.Appearance.AccentColor = color
-            Panel.Appearance.AccentHover = hover
-            Panel.accentStatusLabel.Text = string.format(
-                "CUSTOM RGB: %d, %d, %d",
-                math.floor(color.R * 255 + 0.5),
-                math.floor(color.G * 255 + 0.5),
-                math.floor(color.B * 255 + 0.5)
-            )
             Panel.customAccentPreview.BackgroundColor3 = color
 
             local hueColor = Color3.fromHSV(hue, 1, 1)
@@ -1282,8 +1273,6 @@ Panel.initialize = function()
                 track.Thumb.Position = UDim2.new(amount, -5, 0.5, -7)
             end
 
-            Panel.applyVisualSettings()
-            Panel.refreshAppearanceControls()
         end
 
         local function setCustomAccentFromX(trackName, xPosition)
@@ -1294,6 +1283,16 @@ Panel.initialize = function()
             local width = math.max(track.Bar.AbsoluteSize.X, 1)
             local amount = math.clamp((xPosition - track.Bar.AbsolutePosition.X) / width, 0, 1)
             Panel.CustomAccent[trackName] = amount
+            local color = Color3.fromHSV(
+                Panel.CustomAccent.Hue,
+                Panel.CustomAccent.Saturation,
+                Panel.CustomAccent.Value
+            )
+            Panel.Appearance.AccentName = "Custom"
+            Panel.Appearance.AccentColor = color
+            Panel.Appearance.AccentHover = color:Lerp(Color3.new(1, 1, 1), 0.18)
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
             Panel.refreshCustomAccentPicker()
         end
 
