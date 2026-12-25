@@ -858,6 +858,16 @@ Panel.initialize = function()
                 end
             end
 
+            if Panel.targetStatus then
+                Panel.targetStatus.BackgroundColor3 = ui.Darker
+            end
+            if Panel.aimLabStatus then
+                Panel.aimLabStatus.BackgroundColor3 = ui.Darker
+            end
+            if Panel.aimLabTarget then
+                Panel.aimLabTarget.BackgroundColor3 = ui.Darker
+            end
+
             for _, titleLabel in ipairs({
                 Panel.title,
                 Panel.settingsTitle,
@@ -1166,7 +1176,6 @@ Panel.initialize = function()
             Panel.refreshAppearanceControls()
         end))
 
-        Panel.applyVisualSettings()
         Panel.refreshAppearanceControls()
     end
 
