@@ -1021,6 +1021,7 @@ Panel.initialize = function()
 
         Panel.themeOrder = {"Cosmic", "Arctic", "Toxic", "Violet", "Crimson"}
         for index, themeName in ipairs(Panel.themeOrder) do
+            local selectedThemeName = themeName
             local button = Panel.createSettingsChoice(
                 Panel.themeGrid,
                 "Theme_" .. themeName,
@@ -1028,7 +1029,7 @@ Panel.initialize = function()
                 UDim2.new(0.5, -4, 0, 30)
             )
             button.LayoutOrder = index
-            button:SetAttribute("ThemeChoice", themeName)
+            button:SetAttribute("ThemeChoice", selectedThemeName)
 
             local marker = Instance.new("Frame")
             marker.Name = "ThemeAccent"
@@ -1046,7 +1047,7 @@ Panel.initialize = function()
             Panel.themeButtons[themeName] = button
 
             Panel.addConnection(button.MouseButton1Click:Connect(function()
-                Panel.setAppearanceTheme(themeName)
+                Panel.setAppearanceTheme(selectedThemeName)
             end))
         end
 
@@ -1069,6 +1070,7 @@ Panel.initialize = function()
         Panel.accentStatusLabel.Parent = Panel.accentSection
 
         for index, preset in ipairs(Panel.AccentPresets) do
+            local selectedAccentName = preset.Name
             local button = Panel.createSettingsChoice(
                 Panel.accentSection,
                 "Accent_" .. preset.Name,
@@ -1094,7 +1096,7 @@ Panel.initialize = function()
 
             Panel.accentButtons[preset.Name] = button
             Panel.addConnection(button.MouseButton1Click:Connect(function()
-                Panel.setAppearanceAccent(preset.Name)
+                Panel.setAppearanceAccent(selectedAccentName)
             end))
         end
 
@@ -1138,7 +1140,9 @@ Panel.initialize = function()
         }
 
         for index, styleName in ipairs({"Sharp", "Soft", "Round"}) do
-            local option = Panel.cornerOptions[styleName]
+            local selectedStyleName = styleName
+            local option = Panel.cornerOptions[selectedStyleName]
+            local selectedOption = option
             local button = Panel.createSettingsChoice(
                 Panel.visualSection,
                 "Corner_" .. styleName,
@@ -1146,11 +1150,11 @@ Panel.initialize = function()
                 UDim2.fromOffset(63, 26),
                 UDim2.fromOffset(12 + ((index - 1) * 69), 110)
             )
-            button:SetAttribute("CornerChoice", styleName)
-            Panel.cornerButtons[styleName] = button
+            button:SetAttribute("CornerChoice", selectedStyleName)
+            Panel.cornerButtons[selectedStyleName] = button
             Panel.addConnection(button.MouseButton1Click:Connect(function()
-                Panel.Appearance.CornerStyle = styleName
-                Panel.Appearance.CornerRadius = option.Radius
+                Panel.Appearance.CornerStyle = selectedStyleName
+                Panel.Appearance.CornerRadius = selectedOption.Radius
                 Panel.applyVisualSettings()
                 Panel.refreshAppearanceControls()
             end))
