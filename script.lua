@@ -7,6 +7,7 @@ Panel.TweenService = game:GetService("TweenService")
 Panel.Lighting = game:GetService("Lighting")
 Panel.ContextActionService = game:GetService("ContextActionService")
 Panel.CollectionService = game:GetService("CollectionService")
+Panel.ReplicatedStorage = game:GetService("ReplicatedStorage")
 warn("[MegaPanel] Boot checkpoint 1: script started")
 -- This panel is a client-side LocalScript.
 if not Panel.RunService:IsClient() then
@@ -740,8 +741,19 @@ Panel.initialize = function()
         Panel.appearanceSaveGeneration = 0
         local HttpService = game:GetService("HttpService")
         local appearanceAttribute = "MegaPanelAppearanceV1"
+        local appearanceStore = Panel.ReplicatedStorage:WaitForChild("MegaPanelAppearanceStore", 10)
         local savedAppearance
         local savedJson = Panel.LocalPlayer:GetAttribute(appearanceAttribute)
+        if appearanceStore and appearanceStore:IsA("RemoteFunction") then
+            local remoteLoadOk, remoteSavedJson = pcall(function()
+                return appearanceStore:InvokeServer("Load")
+            end)
+            if remoteLoadOk and type(remoteSavedJson) == "string" then
+                savedJson = remoteSavedJson
+            elseif not remoteLoadOk then
+                warn("[MegaPanel] Could not load saved appearance from the server:", remoteSavedJson)
+            end
+        end
         if type(savedJson) == "string" then
             local loadOk, result = pcall(function()
                 return HttpService:JSONDecode(savedJson)
@@ -947,8 +959,20 @@ Panel.initialize = function()
                 end)
                 if saveOk then
                     Panel.LocalPlayer:SetAttribute(appearanceAttribute, encoded)
+                    if appearanceStore and appearanceStore:IsA("RemoteFunction") then
+                        task.spawn(function()
+                            local remoteSaveOk, saved = pcall(function()
+                                return appearanceStore:InvokeServer("Save", encoded)
+                            end)
+                            if not remoteSaveOk or saved ~= true then
+                                warn("[MegaPanel] Server did not save appearance:", saved)
+                            end
+                        end)
+                    else
+                        warn("[MegaPanel] Persistent appearance saving is unavailable. Add MegaPanelAppearanceStore.server.lua to ServerScriptService.")
+                    end
                 else
-                    warn("[MegaPanel] Could not save appearance for this client session:", encoded)
+                    warn("[MegaPanel] Could not encode appearance:", encoded)
                 end
             end)
         end
@@ -3807,7 +3831,15 @@ Panel.initialize = function()
             Panel.aimTargetMarker.Visible = false
             return
         end
-        Panel.aimTargetMarker.Position = UDim2.fromOffset(position.X, position.Y)
+        local smoothness = math.clamp(Panel.CONFIG.Aimbot.Smoothness, 0.05, 1)
+        local targetCamera = CFrame.lookAt(camera.CFrame.Position, selectedTarget.Head.Position)
+        camera.CFrame = camera.CFrame:Lerp(targetCamera, smoothness)
+        local aimedPosition, aimedOnScreen = camera:WorldToViewportPoint(selectedTarget.Head.Position)
+        if not aimedOnScreen or aimedPosition.Z <= 0 then
+            Panel.aimTargetMarker.Visible = false
+            return
+        end
+        Panel.aimTargetMarker.Position = UDim2.fromOffset(aimedPosition.X, aimedPosition.Y)
         Panel.aimTargetMarker.Visible = true
     end
 
