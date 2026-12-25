@@ -725,6 +725,24 @@ Panel.initialize = function()
             BackgroundMode = "Solid",
             BackgroundTransparency = 0,
         }
+        Panel.appearanceReadyForSave = false
+        Panel.appearanceSaveGeneration = 0
+        Panel.SettingsSaveRemote = nil
+        local replicatedStorage = game:GetService("ReplicatedStorage")
+        local settingsRemotes = replicatedStorage:WaitForChild("MegaPanelSettings", 5)
+        local loadAppearanceRemote = settingsRemotes and settingsRemotes:FindFirstChild("LoadAppearance")
+        Panel.SettingsSaveRemote = settingsRemotes and settingsRemotes:FindFirstChild("SaveAppearance")
+        local savedAppearance
+        if loadAppearanceRemote and loadAppearanceRemote:IsA("RemoteFunction") then
+            local loadOk, result = pcall(function()
+                return loadAppearanceRemote:InvokeServer()
+            end)
+            if loadOk and type(result) == "table" then
+                savedAppearance = result
+            elseif not loadOk then
+                warn("[MegaPanel] Could not load saved appearance:", result)
+            end
+        end
 
         Panel.ThemePresets = {
             Cosmic = {
@@ -825,6 +843,86 @@ Panel.initialize = function()
             {Name = "Pink", Short = "PINK", Color = Color3.fromRGB(255, 92, 180), Hover = Color3.fromRGB(255, 137, 201)},
             {Name = "White", Short = "WHT", Color = Color3.fromRGB(225, 235, 255), Hover = Color3.fromRGB(255, 255, 255)},
         }
+
+        if savedAppearance then
+            if type(savedAppearance.ThemeName) == "string" and Panel.ThemePresets[savedAppearance.ThemeName] then
+                Panel.Appearance.ThemeName = savedAppearance.ThemeName
+            end
+            if type(savedAppearance.AccentName) == "string" then
+                Panel.Appearance.AccentName = savedAppearance.AccentName
+            end
+            if type(savedAppearance.AccentColor) == "table" then
+                local c = savedAppearance.AccentColor
+                if type(c.R) == "number" and type(c.G) == "number" and type(c.B) == "number" then
+                    Panel.Appearance.AccentColor = Color3.new(
+                        math.clamp(c.R, 0, 1),
+                        math.clamp(c.G, 0, 1),
+                        math.clamp(c.B, 0, 1)
+                    )
+                end
+            end
+            if type(savedAppearance.AccentHover) == "table" then
+                local c = savedAppearance.AccentHover
+                if type(c.R) == "number" and type(c.G) == "number" and type(c.B) == "number" then
+                    Panel.Appearance.AccentHover = Color3.new(
+                        math.clamp(c.R, 0, 1),
+                        math.clamp(c.G, 0, 1),
+                        math.clamp(c.B, 0, 1)
+                    )
+                end
+            end
+            for _, key in ipairs({"ShowStuds", "ShowBorders", "GradientEnabled"}) do
+                if type(savedAppearance[key]) == "boolean" then
+                    Panel.Appearance[key] = savedAppearance[key]
+                end
+            end
+            if savedAppearance.CornerStyle == "Sharp" or savedAppearance.CornerStyle == "Soft"
+                or savedAppearance.CornerStyle == "Round" or savedAppearance.CornerStyle == "Pill" then
+                Panel.Appearance.CornerStyle = savedAppearance.CornerStyle
+                local radii = {Sharp = 3, Soft = 8, Round = 14, Pill = 22}
+                Panel.Appearance.CornerRadius = radii[savedAppearance.CornerStyle]
+            end
+            if savedAppearance.TextScale == 0.9 or savedAppearance.TextScale == 1 or savedAppearance.TextScale == 1.1 then
+                Panel.Appearance.TextScale = savedAppearance.TextScale
+                Panel.Appearance.TextScaleLabel = tostring(math.floor(savedAppearance.TextScale * 100 + 0.5)) .. "%"
+            end
+            if savedAppearance.AnimationSpeed == "Fast" or savedAppearance.AnimationSpeed == "Normal"
+                or savedAppearance.AnimationSpeed == "Smooth" then
+                Panel.Appearance.AnimationSpeed = savedAppearance.AnimationSpeed
+            end
+            local backgroundModes = {Solid = 0, Glass = 0.12, Airy = 0.24}
+            if backgroundModes[savedAppearance.BackgroundMode] then
+                Panel.Appearance.BackgroundMode = savedAppearance.BackgroundMode
+                Panel.Appearance.BackgroundTransparency = backgroundModes[savedAppearance.BackgroundMode]
+            end
+        end
+
+        Panel.scheduleAppearanceSave = function()
+            if not Panel.appearanceReadyForSave or not Panel.SettingsSaveRemote then
+                return
+            end
+            Panel.appearanceSaveGeneration += 1
+            local generation = Panel.appearanceSaveGeneration
+            task.delay(1.5, function()
+                if generation ~= Panel.appearanceSaveGeneration or not Panel.SettingsSaveRemote then
+                    return
+                end
+                local a = Panel.Appearance
+                Panel.SettingsSaveRemote:FireServer({
+                    ThemeName = a.ThemeName,
+                    AccentName = a.AccentName,
+                    AccentColor = {R = a.AccentColor.R, G = a.AccentColor.G, B = a.AccentColor.B},
+                    AccentHover = {R = a.AccentHover.R, G = a.AccentHover.G, B = a.AccentHover.B},
+                    ShowStuds = a.ShowStuds,
+                    CornerStyle = a.CornerStyle,
+                    ShowBorders = a.ShowBorders,
+                    GradientEnabled = a.GradientEnabled,
+                    TextScale = a.TextScale,
+                    AnimationSpeed = a.AnimationSpeed,
+                    BackgroundMode = a.BackgroundMode,
+                })
+            end)
+        end
 
         Panel.applyVisualSettings = function()
             local ui = Panel.CONFIG.UI
@@ -1008,6 +1106,7 @@ Panel.initialize = function()
             Panel.textScaleStatus.Text = "TEXT SIZE: " .. Panel.Appearance.TextScaleLabel
             Panel.animationStatus.Text = "ANIMATION: " .. string.upper(Panel.Appearance.AnimationSpeed)
             Panel.backgroundStatus.Text = "BACKGROUND: " .. string.upper(Panel.Appearance.BackgroundMode)
+            Panel.scheduleAppearanceSave()
         end
 
         Panel.setAppearanceTheme = function(themeName)
@@ -1629,6 +1728,7 @@ Panel.initialize = function()
         end
 
         Panel.refreshAppearanceControls()
+        Panel.appearanceReadyForSave = true
     end
 
     Panel.buildAppearanceSettings()
