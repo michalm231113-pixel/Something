@@ -155,7 +155,8 @@ remote.OnServerInvoke = function(player, action, payload)
         end
 
         local now = os.clock()
-        if now - (lastSaveAt[player] or 0) < SAVE_COOLDOWN then
+        local previousSaveAt = lastSaveAt[player]
+        if previousSaveAt and now - previousSaveAt < SAVE_COOLDOWN then
             return false
         end
         lastSaveAt[player] = now
