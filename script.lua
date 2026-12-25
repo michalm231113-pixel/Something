@@ -3806,7 +3806,7 @@ Panel.initialize = function()
         end
     end
 
-    Panel.updateAimbot = function()
+    Panel.updateAimbot = function(deltaTime)
         if not Panel.state.Aimbot then
             Panel.aimTargetMarker.Visible = false
             return
@@ -3847,8 +3847,10 @@ Panel.initialize = function()
             return
         end
         local smoothness = math.clamp(Panel.CONFIG.Aimbot.Smoothness, 0.05, 1)
+        local frameScale = math.max((deltaTime or (1 / 60)) * 60, 0)
+        local alpha = 1 - math.pow(1 - smoothness, frameScale)
         local targetCamera = CFrame.lookAt(camera.CFrame.Position, selectedTarget.Head.Position)
-        camera.CFrame = camera.CFrame:Lerp(targetCamera, smoothness)
+        camera.CFrame = camera.CFrame:Lerp(targetCamera, alpha)
         local aimedPosition, aimedOnScreen = camera:WorldToViewportPoint(selectedTarget.Head.Position)
         if not aimedOnScreen or aimedPosition.Z <= 0 then
             Panel.aimTargetMarker.Visible = false
