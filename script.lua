@@ -8,14 +8,9 @@ Panel.Lighting = game:GetService("Lighting")
 Panel.ContextActionService = game:GetService("ContextActionService")
 Panel.CollectionService = game:GetService("CollectionService")
 warn("[MegaPanel] Boot checkpoint 1: script started")
--- This panel is a client-side Studio test LocalScript.
+-- This panel is a client-side LocalScript.
 if not Panel.RunService:IsClient() then
     warn("[MegaPanel] This file must run as a LocalScript on the client.")
-    return
-end
-
-if not Panel.RunService:IsStudio() then
-    warn("[MegaPanel] This NPC test panel only runs inside Roblox Studio.")
     return
 end
 
