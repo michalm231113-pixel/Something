@@ -724,6 +724,13 @@ Panel.initialize = function()
             ShowStuds = true,
             CornerStyle = "Soft",
             CornerRadius = 8,
+            ShowBorders = true,
+            GradientEnabled = true,
+            TextScale = 1,
+            TextScaleLabel = "100%",
+            AnimationSpeed = "Normal",
+            BackgroundMode = "Solid",
+            BackgroundTransparency = 0,
         }
 
         Panel.ThemePresets = {
@@ -822,6 +829,7 @@ Panel.initialize = function()
             for _, panel in ipairs(panels) do
                 if panel and panel.Parent then
                     panel.BackgroundColor3 = ui.Dark
+                    panel.BackgroundTransparency = Panel.Appearance.BackgroundTransparency
 
                     for _, object in ipairs(panel:GetDescendants()) do
                         if object:IsA("UIGradient") then
@@ -830,6 +838,18 @@ Panel.initialize = function()
                                 ColorSequenceKeypoint.new(0.42, ui.Dark),
                                 ColorSequenceKeypoint.new(1, ui.Panel),
                             })
+                            object.Transparency = NumberSequence.new(
+                                Panel.Appearance.GradientEnabled and 0 or 1
+                            )
+                        elseif object:IsA("UIStroke") then
+                            object.Enabled = Panel.Appearance.ShowBorders
+                        elseif object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+                            local baseSize = object:GetAttribute("BaseTextSize")
+                            if not baseSize then
+                                baseSize = object.TextSize
+                                object:SetAttribute("BaseTextSize", baseSize)
+                            end
+                            object.TextSize = math.max(8, math.floor(baseSize * Panel.Appearance.TextScale + 0.5))
                         elseif object.Name == "ClassicStud" then
                             object.BackgroundColor3 = ui.Stud
                             object.Visible = Panel.Appearance.ShowStuds
@@ -920,9 +940,44 @@ Panel.initialize = function()
                 end
             end
 
+            for optionName, button in pairs(Panel.textScaleButtons) do
+                local selected = Panel.Appearance.TextScaleLabel == optionName
+                local stroke = button:FindFirstChildOfClass("UIStroke")
+                if stroke then
+                    stroke.Color = selected and Panel.CONFIG.UI.Orange or Color3.fromRGB(255, 255, 255)
+                    stroke.Transparency = selected and 0.08 or 0.55
+                    stroke.Thickness = selected and 1.5 or 1
+                end
+            end
+
+            for optionName, button in pairs(Panel.animationButtons) do
+                local selected = Panel.Appearance.AnimationSpeed == optionName
+                local stroke = button:FindFirstChildOfClass("UIStroke")
+                if stroke then
+                    stroke.Color = selected and Panel.CONFIG.UI.Orange or Color3.fromRGB(255, 255, 255)
+                    stroke.Transparency = selected and 0.08 or 0.55
+                    stroke.Thickness = selected and 1.5 or 1
+                end
+            end
+
+            for optionName, button in pairs(Panel.backgroundButtons) do
+                local selected = Panel.Appearance.BackgroundMode == optionName
+                local stroke = button:FindFirstChildOfClass("UIStroke")
+                if stroke then
+                    stroke.Color = selected and Panel.CONFIG.UI.Orange or Color3.fromRGB(255, 255, 255)
+                    stroke.Transparency = selected and 0.08 or 0.55
+                    stroke.Thickness = selected and 1.5 or 1
+                end
+            end
+
             Panel.themeStatusLabel.Text = "ACTIVE THEME: " .. string.upper(Panel.Appearance.ThemeName)
             Panel.accentStatusLabel.Text = "ACCENT: " .. string.upper(Panel.Appearance.AccentName)
             Panel.studsButton.Text = "STUD TEXTURE: " .. (Panel.Appearance.ShowStuds and "ON" or "OFF")
+            Panel.gradientButton.Text = "GRADIENT: " .. (Panel.Appearance.GradientEnabled and "ON" or "OFF")
+            Panel.bordersButton.Text = "BORDERS: " .. (Panel.Appearance.ShowBorders and "ON" or "OFF")
+            Panel.textScaleStatus.Text = "TEXT SIZE: " .. Panel.Appearance.TextScaleLabel
+            Panel.animationStatus.Text = "ANIMATION: " .. string.upper(Panel.Appearance.AnimationSpeed)
+            Panel.backgroundStatus.Text = "BACKGROUND: " .. string.upper(Panel.Appearance.BackgroundMode)
         end
 
         Panel.setAppearanceTheme = function(themeName)
@@ -950,6 +1005,37 @@ Panel.initialize = function()
                     return
                 end
             end
+        end
+
+        Panel.setTextScale = function(scale, label)
+            Panel.Appearance.TextScale = scale
+            Panel.Appearance.TextScaleLabel = label
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end
+
+        Panel.setAnimationSpeed = function(speedName)
+            local options = {
+                Fast = {Open = 0.24, Close = 0.18},
+                Normal = {Open = 0.45, Close = 0.40},
+                Smooth = {Open = 0.68, Close = 0.56},
+            }
+            local selected = options[speedName]
+            if not selected then
+                return
+            end
+
+            Panel.Appearance.AnimationSpeed = speedName
+            Panel.PANEL_OPEN_INFO = TweenInfo.new(selected.Open, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            Panel.PANEL_CLOSE_INFO = TweenInfo.new(selected.Close, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+            Panel.refreshAppearanceControls()
+        end
+
+        Panel.setBackgroundMode = function(modeName, transparency)
+            Panel.Appearance.BackgroundMode = modeName
+            Panel.Appearance.BackgroundTransparency = transparency
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
         end
 
         Panel.createSettingsChoice = function(parent, name, text, size, position)
@@ -986,6 +1072,9 @@ Panel.initialize = function()
         Panel.themeButtons = {}
         Panel.accentButtons = {}
         Panel.cornerButtons = {}
+        Panel.textScaleButtons = {}
+        Panel.animationButtons = {}
+        Panel.backgroundButtons = {}
 
         Panel.themeSection = Panel.createSettingsSection(
             "COLOR OF PANELS",
@@ -1176,9 +1265,160 @@ Panel.initialize = function()
             Panel.Appearance.ShowStuds = true
             Panel.Appearance.CornerStyle = "Soft"
             Panel.Appearance.CornerRadius = 8
+            Panel.Appearance.ShowBorders = true
+            Panel.Appearance.GradientEnabled = true
+            Panel.Appearance.TextScale = 1
+            Panel.Appearance.TextScaleLabel = "100%"
+            Panel.Appearance.AnimationSpeed = "Normal"
+            Panel.Appearance.BackgroundMode = "Solid"
+            Panel.Appearance.BackgroundTransparency = 0
+            Panel.PANEL_OPEN_INFO = TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            Panel.PANEL_CLOSE_INFO = TweenInfo.new(0.40, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
             Panel.applyVisualSettings()
             Panel.refreshAppearanceControls()
         end))
+
+        Panel.effectsSection = Panel.createSettingsSection(
+            "INTERFACE EFFECTS",
+            "Control the decorative effects and outlines.",
+            126
+        )
+
+        Panel.gradientButton = Panel.createSettingsChoice(
+            Panel.effectsSection,
+            "GradientToggle",
+            "GRADIENT: ON",
+            UDim2.new(1, -24, 0, 26),
+            UDim2.fromOffset(12, 58)
+        )
+        Panel.addConnection(Panel.gradientButton.MouseButton1Click:Connect(function()
+            Panel.Appearance.GradientEnabled = not Panel.Appearance.GradientEnabled
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end))
+
+        Panel.bordersButton = Panel.createSettingsChoice(
+            Panel.effectsSection,
+            "BordersToggle",
+            "BORDERS: ON",
+            UDim2.new(1, -24, 0, 26),
+            UDim2.fromOffset(12, 90)
+        )
+        Panel.addConnection(Panel.bordersButton.MouseButton1Click:Connect(function()
+            Panel.Appearance.ShowBorders = not Panel.Appearance.ShowBorders
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end))
+
+        Panel.textSection = Panel.createSettingsSection(
+            "TEXT & READABILITY",
+            "Adjust the size of text across all panels.",
+            112
+        )
+
+        Panel.textScaleStatus = Instance.new("TextLabel")
+        Panel.textScaleStatus.Name = "TextScaleStatus"
+        Panel.textScaleStatus.Size = UDim2.new(1, -24, 0, 14)
+        Panel.textScaleStatus.Position = UDim2.fromOffset(14, 53)
+        Panel.textScaleStatus.BackgroundTransparency = 1
+        Panel.textScaleStatus.TextColor3 = Panel.CONFIG.UI.Gray
+        Panel.textScaleStatus.TextSize = 9
+        Panel.textScaleStatus.Font = Enum.Font.GothamBold
+        Panel.textScaleStatus.TextXAlignment = Enum.TextXAlignment.Left
+        Panel.textScaleStatus.ZIndex = 883
+        Panel.textScaleStatus.Parent = Panel.textSection
+
+        for index, option in ipairs({
+            {Scale = 0.9, Label = "90%"},
+            {Scale = 1, Label = "100%"},
+            {Scale = 1.1, Label = "110%"},
+        }) do
+            local selectedScale = option.Scale
+            local selectedLabel = option.Label
+            local button = Panel.createSettingsChoice(
+                Panel.textSection,
+                "TextScale_" .. selectedLabel,
+                selectedLabel,
+                UDim2.fromOffset(62, 27),
+                UDim2.fromOffset(12 + ((index - 1) * 70), 76)
+            )
+            Panel.textScaleButtons[selectedLabel] = button
+            Panel.addConnection(button.MouseButton1Click:Connect(function()
+                Panel.setTextScale(selectedScale, selectedLabel)
+            end))
+        end
+
+        Panel.motionSection = Panel.createSettingsSection(
+            "ANIMATION",
+            "Choose how quickly panels open and close.",
+            112
+        )
+
+        Panel.animationStatus = Instance.new("TextLabel")
+        Panel.animationStatus.Name = "AnimationStatus"
+        Panel.animationStatus.Size = UDim2.new(1, -24, 0, 14)
+        Panel.animationStatus.Position = UDim2.fromOffset(14, 53)
+        Panel.animationStatus.BackgroundTransparency = 1
+        Panel.animationStatus.TextColor3 = Panel.CONFIG.UI.Gray
+        Panel.animationStatus.TextSize = 9
+        Panel.animationStatus.Font = Enum.Font.GothamBold
+        Panel.animationStatus.TextXAlignment = Enum.TextXAlignment.Left
+        Panel.animationStatus.ZIndex = 883
+        Panel.animationStatus.Parent = Panel.motionSection
+
+        for index, speedName in ipairs({"Fast", "Normal", "Smooth"}) do
+            local selectedSpeed = speedName
+            local button = Panel.createSettingsChoice(
+                Panel.motionSection,
+                "Animation_" .. selectedSpeed,
+                string.upper(selectedSpeed),
+                UDim2.fromOffset(62, 27),
+                UDim2.fromOffset(12 + ((index - 1) * 70), 76)
+            )
+            Panel.animationButtons[selectedSpeed] = button
+            Panel.addConnection(button.MouseButton1Click:Connect(function()
+                Panel.setAnimationSpeed(selectedSpeed)
+            end))
+        end
+
+        Panel.backgroundSection = Panel.createSettingsSection(
+            "BACKGROUND DEPTH",
+            "Tune the opacity of the main panel surfaces.",
+            112
+        )
+
+        Panel.backgroundStatus = Instance.new("TextLabel")
+        Panel.backgroundStatus.Name = "BackgroundStatus"
+        Panel.backgroundStatus.Size = UDim2.new(1, -24, 0, 14)
+        Panel.backgroundStatus.Position = UDim2.fromOffset(14, 53)
+        Panel.backgroundStatus.BackgroundTransparency = 1
+        Panel.backgroundStatus.TextColor3 = Panel.CONFIG.UI.Gray
+        Panel.backgroundStatus.TextSize = 9
+        Panel.backgroundStatus.Font = Enum.Font.GothamBold
+        Panel.backgroundStatus.TextXAlignment = Enum.TextXAlignment.Left
+        Panel.backgroundStatus.ZIndex = 883
+        Panel.backgroundStatus.Parent = Panel.backgroundSection
+
+        local backgroundOptions = {
+            {Name = "Solid", Transparency = 0},
+            {Name = "Glass", Transparency = 0.12},
+            {Name = "Airy", Transparency = 0.24},
+        }
+        for index, option in ipairs(backgroundOptions) do
+            local selectedMode = option.Name
+            local selectedTransparency = option.Transparency
+            local button = Panel.createSettingsChoice(
+                Panel.backgroundSection,
+                "Background_" .. selectedMode,
+                string.upper(selectedMode),
+                UDim2.fromOffset(62, 27),
+                UDim2.fromOffset(12 + ((index - 1) * 70), 76)
+            )
+            Panel.backgroundButtons[selectedMode] = button
+            Panel.addConnection(button.MouseButton1Click:Connect(function()
+                Panel.setBackgroundMode(selectedMode, selectedTransparency)
+            end))
+        end
 
         Panel.refreshAppearanceControls()
     end
