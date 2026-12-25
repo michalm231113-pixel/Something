@@ -666,6 +666,7 @@ Panel.initialize = function()
         section.BackgroundColor3 = Panel.CONFIG.UI.Button
         section.BorderSizePixel = 0
         section.LayoutOrder = Panel.settingsSectionIndex
+        section:SetAttribute("SettingsSection", true)
         section.ZIndex = 882
         section.Parent = Panel.settingsScroll
         Panel.addCorner(section, 8)
@@ -714,11 +715,463 @@ Panel.initialize = function()
         return section
     end
 
-    Panel.createSettingsSection(
-        "Color of panels",
-        "Customize the panel backgrounds and accent colors.",
-        72
-    )
+    Panel.buildAppearanceSettings = function()
+        Panel.Appearance = {
+            ThemeName = "Cosmic",
+            AccentName = "Orange",
+            AccentColor = Color3.fromRGB(217, 95, 2),
+            AccentHover = Color3.fromRGB(242, 119, 25),
+            ShowStuds = true,
+            CornerStyle = "Soft",
+            CornerRadius = 8,
+        }
+
+        Panel.ThemePresets = {
+            Cosmic = {
+                Dark = Color3.fromRGB(6, 6, 8),
+                Darker = Color3.fromRGB(0, 0, 0),
+                Panel = Color3.fromRGB(8, 8, 10),
+                Panel2 = Color3.fromRGB(17, 17, 20),
+                Button = Color3.fromRGB(92, 92, 92),
+                ButtonHover = Color3.fromRGB(112, 112, 112),
+                Stud = Color3.fromRGB(112, 116, 124),
+                Accent = Color3.fromRGB(217, 95, 2),
+                AccentHover = Color3.fromRGB(242, 119, 25),
+                AccentName = "Orange",
+            },
+            Arctic = {
+                Dark = Color3.fromRGB(5, 10, 19),
+                Darker = Color3.fromRGB(2, 7, 15),
+                Panel = Color3.fromRGB(8, 18, 32),
+                Panel2 = Color3.fromRGB(17, 34, 52),
+                Button = Color3.fromRGB(43, 62, 82),
+                ButtonHover = Color3.fromRGB(58, 83, 108),
+                Stud = Color3.fromRGB(85, 157, 205),
+                Accent = Color3.fromRGB(0, 174, 255),
+                AccentHover = Color3.fromRGB(66, 197, 255),
+                AccentName = "Cyan",
+            },
+            Toxic = {
+                Dark = Color3.fromRGB(5, 13, 8),
+                Darker = Color3.fromRGB(1, 8, 4),
+                Panel = Color3.fromRGB(9, 23, 14),
+                Panel2 = Color3.fromRGB(18, 39, 24),
+                Button = Color3.fromRGB(43, 69, 49),
+                ButtonHover = Color3.fromRGB(58, 91, 64),
+                Stud = Color3.fromRGB(93, 177, 108),
+                Accent = Color3.fromRGB(75, 220, 95),
+                AccentHover = Color3.fromRGB(111, 240, 126),
+                AccentName = "Lime",
+            },
+            Violet = {
+                Dark = Color3.fromRGB(12, 7, 20),
+                Darker = Color3.fromRGB(6, 3, 12),
+                Panel = Color3.fromRGB(20, 12, 34),
+                Panel2 = Color3.fromRGB(34, 22, 52),
+                Button = Color3.fromRGB(69, 52, 91),
+                ButtonHover = Color3.fromRGB(88, 67, 115),
+                Stud = Color3.fromRGB(148, 112, 194),
+                Accent = Color3.fromRGB(164, 105, 255),
+                AccentHover = Color3.fromRGB(190, 145, 255),
+                AccentName = "Violet",
+            },
+            Crimson = {
+                Dark = Color3.fromRGB(17, 6, 9),
+                Darker = Color3.fromRGB(9, 2, 4),
+                Panel = Color3.fromRGB(31, 10, 15),
+                Panel2 = Color3.fromRGB(48, 18, 24),
+                Button = Color3.fromRGB(83, 43, 50),
+                ButtonHover = Color3.fromRGB(108, 56, 65),
+                Stud = Color3.fromRGB(190, 91, 103),
+                Accent = Color3.fromRGB(235, 57, 78),
+                AccentHover = Color3.fromRGB(255, 91, 108),
+                AccentName = "Rose",
+            },
+        }
+
+        Panel.AccentPresets = {
+            {Name = "Orange", Short = "ORG", Color = Color3.fromRGB(217, 95, 2), Hover = Color3.fromRGB(242, 119, 25)},
+            {Name = "Cyan", Short = "CYN", Color = Color3.fromRGB(0, 174, 255), Hover = Color3.fromRGB(66, 197, 255)},
+            {Name = "Lime", Short = "LIME", Color = Color3.fromRGB(75, 220, 95), Hover = Color3.fromRGB(111, 240, 126)},
+            {Name = "Violet", Short = "VIO", Color = Color3.fromRGB(164, 105, 255), Hover = Color3.fromRGB(190, 145, 255)},
+            {Name = "Rose", Short = "ROSE", Color = Color3.fromRGB(235, 57, 105), Hover = Color3.fromRGB(255, 105, 140)},
+        }
+
+        Panel.applyVisualSettings = function()
+            local ui = Panel.CONFIG.UI
+            local theme = Panel.ThemePresets[Panel.Appearance.ThemeName] or Panel.ThemePresets.Cosmic
+
+            ui.Dark = theme.Dark
+            ui.Darker = theme.Darker
+            ui.Panel = theme.Panel
+            ui.Panel2 = theme.Panel2
+            ui.Button = theme.Button
+            ui.ButtonHover = theme.ButtonHover
+            ui.Stud = theme.Stud
+            ui.Orange = Panel.Appearance.AccentColor
+            ui.OrangeHover = Panel.Appearance.AccentHover
+
+            local panels = {
+                Panel.mainFrame,
+                Panel.settingsFrame,
+                Panel.localFrame,
+                Panel.playerTPFrame,
+                Panel.aimLabFrame,
+            }
+
+            for _, panel in ipairs(panels) do
+                if panel and panel.Parent then
+                    panel.BackgroundColor3 = ui.Dark
+
+                    for _, object in ipairs(panel:GetDescendants()) do
+                        if object:IsA("UIGradient") then
+                            object.Color = ColorSequence.new({
+                                ColorSequenceKeypoint.new(0, ui.Panel2),
+                                ColorSequenceKeypoint.new(0.42, ui.Dark),
+                                ColorSequenceKeypoint.new(1, ui.Panel),
+                            })
+                        elseif object.Name == "ClassicStud" then
+                            object.BackgroundColor3 = ui.Stud
+                            object.Visible = Panel.Appearance.ShowStuds
+                        elseif object.Name == "OrangeAccent" then
+                            object.BackgroundColor3 = ui.Orange
+                        elseif object.Name == "ThemeAccent" then
+                            local themeName = object.Parent:GetAttribute("ThemeChoice")
+                            local choiceTheme = Panel.ThemePresets[themeName]
+                            if choiceTheme then
+                                object.BackgroundColor3 = choiceTheme.Accent
+                            end
+                        elseif object:GetAttribute("SettingsSection") == true then
+                            object.BackgroundColor3 = ui.Button
+                        elseif object:IsA("TextButton") and object:GetAttribute("KeepThemeColor") ~= true then
+                            object.BackgroundColor3 = object:GetAttribute("Active") == true and ui.Orange or ui.Button
+                        end
+
+                        if object:IsA("UICorner") then
+                            if object.Parent and (object.Parent.Name == "ClassicStud" or object.Parent.Name == "OrangeAccent") then
+                                object.CornerRadius = UDim.new(0, 3)
+                            else
+                                object.CornerRadius = UDim.new(0, Panel.Appearance.CornerRadius)
+                            end
+                        end
+                    end
+                end
+            end
+
+            for _, titleLabel in ipairs({
+                Panel.title,
+                Panel.settingsTitle,
+                Panel.localTitle,
+                Panel.playerTPTitle,
+                Panel.aimLabTitle,
+            }) do
+                if titleLabel then
+                    titleLabel.TextColor3 = ui.Orange
+                end
+            end
+
+            if Panel.versionLabel then Panel.versionLabel.TextColor3 = ui.Gray end
+            if Panel.noteLabel then Panel.noteLabel.TextColor3 = ui.Gray end
+            if Panel.aimLabHint then Panel.aimLabHint.TextColor3 = ui.Gray end
+            if Panel.settingsScroll then Panel.settingsScroll.ScrollBarImageColor3 = ui.Orange end
+            if Panel.aimLabFOVStroke then Panel.aimLabFOVStroke.Color = ui.Orange end
+        end
+
+        Panel.refreshAppearanceControls = function()
+            for themeName, button in pairs(Panel.themeButtons) do
+                local isSelected = Panel.Appearance.ThemeName == themeName
+                button.Text = (isSelected and "✓ " or "") .. string.upper(themeName)
+                local stroke = button:FindFirstChildOfClass("UIStroke")
+                if stroke then
+                    stroke.Color = isSelected and Panel.CONFIG.UI.Orange or Color3.fromRGB(255, 255, 255)
+                    stroke.Transparency = isSelected and 0.08 or 0.55
+                    stroke.Thickness = isSelected and 1.5 or 1
+                end
+            end
+
+            for accentName, button in pairs(Panel.accentButtons) do
+                local isSelected = Panel.Appearance.AccentName == accentName
+                local stroke = button:FindFirstChildOfClass("UIStroke")
+                if stroke then
+                    stroke.Color = isSelected and Panel.CONFIG.UI.White or Color3.fromRGB(255, 255, 255)
+                    stroke.Transparency = isSelected and 0 or 0.65
+                    stroke.Thickness = isSelected and 2 or 1
+                end
+            end
+
+            for styleName, button in pairs(Panel.cornerButtons) do
+                local isSelected = Panel.Appearance.CornerStyle == styleName
+                button.Text = (isSelected and "✓ " or "") .. string.upper(styleName)
+                local stroke = button:FindFirstChildOfClass("UIStroke")
+                if stroke then
+                    stroke.Color = isSelected and Panel.CONFIG.UI.Orange or Color3.fromRGB(255, 255, 255)
+                    stroke.Transparency = isSelected and 0.08 or 0.55
+                    stroke.Thickness = isSelected and 1.5 or 1
+                end
+            end
+
+            Panel.themeStatusLabel.Text = "ACTIVE THEME: " .. string.upper(Panel.Appearance.ThemeName)
+            Panel.accentStatusLabel.Text = "ACCENT: " .. string.upper(Panel.Appearance.AccentName)
+            Panel.studsButton.Text = "STUD TEXTURE: " .. (Panel.Appearance.ShowStuds and "ON" or "OFF")
+        end
+
+        Panel.setAppearanceTheme = function(themeName)
+            local preset = Panel.ThemePresets[themeName]
+            if not preset then
+                return
+            end
+
+            Panel.Appearance.ThemeName = themeName
+            Panel.Appearance.AccentName = preset.AccentName
+            Panel.Appearance.AccentColor = preset.Accent
+            Panel.Appearance.AccentHover = preset.AccentHover
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end
+
+        Panel.setAppearanceAccent = function(accentName)
+            for _, preset in ipairs(Panel.AccentPresets) do
+                if preset.Name == accentName then
+                    Panel.Appearance.AccentName = preset.Name
+                    Panel.Appearance.AccentColor = preset.Color
+                    Panel.Appearance.AccentHover = preset.Hover
+                    Panel.applyVisualSettings()
+                    Panel.refreshAppearanceControls()
+                    return
+                end
+            end
+        end
+
+        Panel.createSettingsChoice = function(parent, name, text, size, position)
+            local button = Instance.new("TextButton")
+            button.Name = name
+            button.Size = size
+            if position then
+                button.Position = position
+            end
+            button.BackgroundColor3 = Panel.CONFIG.UI.Button
+            button.BorderSizePixel = 0
+            button.AutoButtonColor = false
+            button.Text = text
+            button.TextColor3 = Panel.CONFIG.UI.White
+            button.TextSize = 10
+            button.Font = Enum.Font.GothamBold
+            button.ZIndex = 884
+            button:SetAttribute("KeepThemeColor", true)
+            button.Parent = parent
+            Panel.addCorner(button, 7)
+            Panel.addStroke(button, Color3.fromRGB(255, 255, 255), 0.55, 1)
+            Panel.addConnection(button.MouseEnter:Connect(function()
+                Panel.TweenService:Create(button, TweenInfo.new(0.1), {
+                    BackgroundColor3 = Panel.CONFIG.UI.ButtonHover,
+                }):Play()
+            end))
+            Panel.addConnection(button.MouseLeave:Connect(function()
+                Panel.TweenService:Create(button, TweenInfo.new(0.1), {
+                    BackgroundColor3 = Panel.CONFIG.UI.Button,
+                }):Play()
+            end))
+            return button
+        end
+
+        Panel.themeButtons = {}
+        Panel.accentButtons = {}
+        Panel.cornerButtons = {}
+
+        Panel.themeSection = Panel.createSettingsSection(
+            "COLOR OF PANELS",
+            "Pick a complete color atmosphere for every panel.",
+            190
+        )
+
+        Panel.themeStatusLabel = Instance.new("TextLabel")
+        Panel.themeStatusLabel.Name = "ActiveTheme"
+        Panel.themeStatusLabel.Size = UDim2.new(1, -24, 0, 14)
+        Panel.themeStatusLabel.Position = UDim2.fromOffset(14, 53)
+        Panel.themeStatusLabel.BackgroundTransparency = 1
+        Panel.themeStatusLabel.TextColor3 = Panel.CONFIG.UI.Gray
+        Panel.themeStatusLabel.TextSize = 9
+        Panel.themeStatusLabel.Font = Enum.Font.GothamBold
+        Panel.themeStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+        Panel.themeStatusLabel.ZIndex = 883
+        Panel.themeStatusLabel.Parent = Panel.themeSection
+
+        Panel.themeGrid = Instance.new("Frame")
+        Panel.themeGrid.Name = "ThemeGrid"
+        Panel.themeGrid.Size = UDim2.new(1, -20, 0, 112)
+        Panel.themeGrid.Position = UDim2.fromOffset(10, 74)
+        Panel.themeGrid.BackgroundTransparency = 1
+        Panel.themeGrid.ZIndex = 883
+        Panel.themeGrid.Parent = Panel.themeSection
+
+        Panel.themeGridLayout = Instance.new("UIGridLayout")
+        Panel.themeGridLayout.CellSize = UDim2.new(0.5, -4, 0, 30)
+        Panel.themeGridLayout.CellPadding = UDim2.fromOffset(6, 6)
+        Panel.themeGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        Panel.themeGridLayout.Parent = Panel.themeGrid
+
+        Panel.themeOrder = {"Cosmic", "Arctic", "Toxic", "Violet", "Crimson"}
+        for index, themeName in ipairs(Panel.themeOrder) do
+            local button = Panel.createSettingsChoice(
+                Panel.themeGrid,
+                "Theme_" .. themeName,
+                string.upper(themeName),
+                UDim2.new(0.5, -4, 0, 30)
+            )
+            button.LayoutOrder = index
+            button:SetAttribute("ThemeChoice", themeName)
+
+            local marker = Instance.new("Frame")
+            marker.Name = "ThemeAccent"
+            marker.Size = UDim2.new(0, 3, 1, -10)
+            marker.Position = UDim2.fromOffset(5, 5)
+            marker.BackgroundColor3 = Panel.ThemePresets[themeName].Accent
+            marker.BorderSizePixel = 0
+            marker.ZIndex = 885
+            marker.Parent = button
+            Panel.addCorner(marker, 2)
+
+            button.TextXAlignment = Enum.TextXAlignment.Left
+            button.TextSize = 9
+            button.Text = "   " .. string.upper(themeName)
+            Panel.themeButtons[themeName] = button
+
+            Panel.addConnection(button.MouseButton1Click:Connect(function()
+                Panel.setAppearanceTheme(themeName)
+            end))
+        end
+
+        Panel.accentSection = Panel.createSettingsSection(
+            "ACCENT COLOR",
+            "Change highlights, active buttons and small details.",
+            130
+        )
+
+        Panel.accentStatusLabel = Instance.new("TextLabel")
+        Panel.accentStatusLabel.Name = "ActiveAccent"
+        Panel.accentStatusLabel.Size = UDim2.new(1, -24, 0, 14)
+        Panel.accentStatusLabel.Position = UDim2.fromOffset(14, 53)
+        Panel.accentStatusLabel.BackgroundTransparency = 1
+        Panel.accentStatusLabel.TextColor3 = Panel.CONFIG.UI.Gray
+        Panel.accentStatusLabel.TextSize = 9
+        Panel.accentStatusLabel.Font = Enum.Font.GothamBold
+        Panel.accentStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+        Panel.accentStatusLabel.ZIndex = 883
+        Panel.accentStatusLabel.Parent = Panel.accentSection
+
+        for index, preset in ipairs(Panel.AccentPresets) do
+            local button = Panel.createSettingsChoice(
+                Panel.accentSection,
+                "Accent_" .. preset.Name,
+                "",
+                UDim2.fromOffset(36, 40),
+                UDim2.fromOffset(13 + ((index - 1) * 40), 76)
+            )
+            button.Text = preset.Short
+            button.TextSize = 8
+            button.TextYAlignment = Enum.TextYAlignment.Bottom
+            button.TextColor3 = Panel.CONFIG.UI.White
+            button:SetAttribute("AccentChoice", preset.Name)
+
+            local dot = Instance.new("Frame")
+            dot.Name = "ColorDot"
+            dot.Size = UDim2.fromOffset(14, 14)
+            dot.Position = UDim2.fromOffset(11, 5)
+            dot.BackgroundColor3 = preset.Color
+            dot.BorderSizePixel = 0
+            dot.ZIndex = 885
+            dot.Parent = button
+            Panel.addCorner(dot, 7)
+
+            Panel.accentButtons[preset.Name] = button
+            Panel.addConnection(button.MouseButton1Click:Connect(function()
+                Panel.setAppearanceAccent(preset.Name)
+            end))
+        end
+
+        Panel.visualSection = Panel.createSettingsSection(
+            "VISUAL STYLE",
+            "Small details to make the panel feel yours.",
+            170
+        )
+
+        Panel.studsButton = Panel.createSettingsChoice(
+            Panel.visualSection,
+            "StudTextureToggle",
+            "STUD TEXTURE: ON",
+            UDim2.new(1, -24, 0, 28),
+            UDim2.fromOffset(12, 58)
+        )
+        Panel.studsButton.TextSize = 9
+        Panel.addConnection(Panel.studsButton.MouseButton1Click:Connect(function()
+            Panel.Appearance.ShowStuds = not Panel.Appearance.ShowStuds
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end))
+
+        Panel.cornerLabel = Instance.new("TextLabel")
+        Panel.cornerLabel.Name = "CornerStyleLabel"
+        Panel.cornerLabel.Size = UDim2.new(1, -24, 0, 14)
+        Panel.cornerLabel.Position = UDim2.fromOffset(14, 91)
+        Panel.cornerLabel.BackgroundTransparency = 1
+        Panel.cornerLabel.Text = "CORNER SHAPE"
+        Panel.cornerLabel.TextColor3 = Panel.CONFIG.UI.Gray
+        Panel.cornerLabel.TextSize = 9
+        Panel.cornerLabel.Font = Enum.Font.GothamBold
+        Panel.cornerLabel.TextXAlignment = Enum.TextXAlignment.Left
+        Panel.cornerLabel.ZIndex = 883
+        Panel.cornerLabel.Parent = Panel.visualSection
+
+        Panel.cornerOptions = {
+            Sharp = {Radius = 3, Label = "SHARP"},
+            Soft = {Radius = 8, Label = "SOFT"},
+            Round = {Radius = 14, Label = "ROUND"},
+        }
+
+        for index, styleName in ipairs({"Sharp", "Soft", "Round"}) do
+            local option = Panel.cornerOptions[styleName]
+            local button = Panel.createSettingsChoice(
+                Panel.visualSection,
+                "Corner_" .. styleName,
+                option.Label,
+                UDim2.fromOffset(63, 26),
+                UDim2.fromOffset(12 + ((index - 1) * 69), 110)
+            )
+            button:SetAttribute("CornerChoice", styleName)
+            Panel.cornerButtons[styleName] = button
+            Panel.addConnection(button.MouseButton1Click:Connect(function()
+                Panel.Appearance.CornerStyle = styleName
+                Panel.Appearance.CornerRadius = option.Radius
+                Panel.applyVisualSettings()
+                Panel.refreshAppearanceControls()
+            end))
+        end
+
+        Panel.resetAppearanceButton = Panel.createSettingsChoice(
+            Panel.visualSection,
+            "ResetAppearance",
+            "RESET APPEARANCE",
+            UDim2.new(1, -24, 0, 26),
+            UDim2.fromOffset(12, 140)
+        )
+        Panel.resetAppearanceButton.TextSize = 9
+        Panel.addConnection(Panel.resetAppearanceButton.MouseButton1Click:Connect(function()
+            Panel.Appearance.ThemeName = "Cosmic"
+            Panel.Appearance.AccentName = "Orange"
+            Panel.Appearance.AccentColor = Color3.fromRGB(217, 95, 2)
+            Panel.Appearance.AccentHover = Color3.fromRGB(242, 119, 25)
+            Panel.Appearance.ShowStuds = true
+            Panel.Appearance.CornerStyle = "Soft"
+            Panel.Appearance.CornerRadius = 8
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end))
+
+        Panel.applyVisualSettings()
+        Panel.refreshAppearanceControls()
+    end
+
+    Panel.buildAppearanceSettings()
 
     Panel.updateSettingsCanvas = function()
         if Panel.settingsScroll and Panel.settingsLayout then
