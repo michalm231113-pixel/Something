@@ -787,6 +787,30 @@ Panel.initialize = function()
                 AccentHover = Color3.fromRGB(255, 91, 108),
                 AccentName = "Rose",
             },
+            Sunset = {
+                Dark = Color3.fromRGB(20, 10, 7),
+                Darker = Color3.fromRGB(10, 5, 3),
+                Panel = Color3.fromRGB(34, 17, 10),
+                Panel2 = Color3.fromRGB(54, 28, 16),
+                Button = Color3.fromRGB(92, 54, 35),
+                ButtonHover = Color3.fromRGB(116, 68, 43),
+                Stud = Color3.fromRGB(201, 129, 72),
+                Accent = Color3.fromRGB(255, 153, 64),
+                AccentHover = Color3.fromRGB(255, 181, 104),
+                AccentName = "Amber",
+            },
+            Emerald = {
+                Dark = Color3.fromRGB(4, 17, 16),
+                Darker = Color3.fromRGB(2, 10, 10),
+                Panel = Color3.fromRGB(8, 29, 27),
+                Panel2 = Color3.fromRGB(13, 45, 41),
+                Button = Color3.fromRGB(37, 75, 68),
+                ButtonHover = Color3.fromRGB(49, 96, 87),
+                Stud = Color3.fromRGB(75, 167, 146),
+                Accent = Color3.fromRGB(52, 220, 170),
+                AccentHover = Color3.fromRGB(92, 239, 195),
+                AccentName = "Mint",
+            },
         }
 
         Panel.AccentPresets = {
@@ -795,6 +819,11 @@ Panel.initialize = function()
             {Name = "Lime", Short = "LIME", Color = Color3.fromRGB(75, 220, 95), Hover = Color3.fromRGB(111, 240, 126)},
             {Name = "Violet", Short = "VIO", Color = Color3.fromRGB(164, 105, 255), Hover = Color3.fromRGB(190, 145, 255)},
             {Name = "Rose", Short = "ROSE", Color = Color3.fromRGB(235, 57, 105), Hover = Color3.fromRGB(255, 105, 140)},
+            {Name = "Gold", Short = "GLD", Color = Color3.fromRGB(255, 198, 58), Hover = Color3.fromRGB(255, 218, 112)},
+            {Name = "Mint", Short = "MINT", Color = Color3.fromRGB(52, 220, 170), Hover = Color3.fromRGB(92, 239, 195)},
+            {Name = "Blue", Short = "BLUE", Color = Color3.fromRGB(83, 125, 255), Hover = Color3.fromRGB(123, 157, 255)},
+            {Name = "Pink", Short = "PINK", Color = Color3.fromRGB(255, 92, 180), Hover = Color3.fromRGB(255, 137, 201)},
+            {Name = "White", Short = "WHT", Color = Color3.fromRGB(225, 235, 255), Hover = Color3.fromRGB(255, 255, 255)},
         }
 
         Panel.applyVisualSettings = function()
@@ -993,6 +1022,13 @@ Panel.initialize = function()
             Panel.Appearance.AccentHover = preset.AccentHover
             Panel.applyVisualSettings()
             Panel.refreshAppearanceControls()
+            if Panel.CustomAccent then
+                Panel.CustomAccent.Hue, Panel.CustomAccent.Saturation, Panel.CustomAccent.Value =
+                    Color3.toHSV(preset.Accent)
+                if Panel.refreshCustomAccentPicker then
+                    Panel.refreshCustomAccentPicker()
+                end
+            end
         end
 
         Panel.setAppearanceAccent = function(accentName)
@@ -1003,6 +1039,13 @@ Panel.initialize = function()
                     Panel.Appearance.AccentHover = preset.Hover
                     Panel.applyVisualSettings()
                     Panel.refreshAppearanceControls()
+                    if Panel.CustomAccent then
+                        Panel.CustomAccent.Hue, Panel.CustomAccent.Saturation, Panel.CustomAccent.Value =
+                            Color3.toHSV(preset.Color)
+                        if Panel.refreshCustomAccentPicker then
+                            Panel.refreshCustomAccentPicker()
+                        end
+                    end
                     return
                 end
             end
@@ -1080,7 +1123,7 @@ Panel.initialize = function()
         Panel.themeSection = Panel.createSettingsSection(
             "COLOR OF PANELS",
             "Pick a complete color atmosphere for every panel.",
-            190
+            222
         )
 
         Panel.themeStatusLabel = Instance.new("TextLabel")
@@ -1097,7 +1140,7 @@ Panel.initialize = function()
 
         Panel.themeGrid = Instance.new("Frame")
         Panel.themeGrid.Name = "ThemeGrid"
-        Panel.themeGrid.Size = UDim2.new(1, -20, 0, 112)
+        Panel.themeGrid.Size = UDim2.new(1, -20, 0, 140)
         Panel.themeGrid.Position = UDim2.fromOffset(10, 74)
         Panel.themeGrid.BackgroundTransparency = 1
         Panel.themeGrid.ZIndex = 883
@@ -1109,7 +1152,7 @@ Panel.initialize = function()
         Panel.themeGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
         Panel.themeGridLayout.Parent = Panel.themeGrid
 
-        Panel.themeOrder = {"Cosmic", "Arctic", "Toxic", "Violet", "Crimson"}
+        Panel.themeOrder = {"Cosmic", "Arctic", "Toxic", "Violet", "Crimson", "Sunset", "Emerald"}
         for index, themeName in ipairs(Panel.themeOrder) do
             local selectedThemeName = themeName
             local button = Panel.createSettingsChoice(
@@ -1143,8 +1186,8 @@ Panel.initialize = function()
 
         Panel.accentSection = Panel.createSettingsSection(
             "ACCENT COLOR",
-            "Change highlights, active buttons and small details.",
-            130
+            "Choose a preset color, or fine-tune your own below.",
+            174
         )
 
         Panel.accentStatusLabel = Instance.new("TextLabel")
@@ -1165,8 +1208,8 @@ Panel.initialize = function()
                 Panel.accentSection,
                 "Accent_" .. preset.Name,
                 "",
-                UDim2.fromOffset(36, 40),
-                UDim2.fromOffset(13 + ((index - 1) * 40), 76)
+                UDim2.fromOffset(32, 38),
+                UDim2.fromOffset(12 + (((index - 1) % 6) * 36), 76 + (math.floor((index - 1) / 6) * 44))
             )
             button.Text = preset.Short
             button.TextSize = 9
@@ -1177,7 +1220,7 @@ Panel.initialize = function()
             local dot = Instance.new("Frame")
             dot.Name = "ColorDot"
             dot.Size = UDim2.fromOffset(14, 14)
-            dot.Position = UDim2.fromOffset(11, 5)
+            dot.Position = UDim2.fromOffset(9, 4)
             dot.BackgroundColor3 = preset.Color
             dot.BorderSizePixel = 0
             dot.ZIndex = 885
@@ -1189,6 +1232,167 @@ Panel.initialize = function()
                 Panel.setAppearanceAccent(selectedAccentName)
             end))
         end
+
+        Panel.customAccentSection = Panel.createSettingsSection(
+            "CUSTOM COLOR PICKER",
+            "Drag the sliders to make a live accent color.",
+            154
+        )
+        Panel.CustomAccent = {}
+        Panel.CustomAccent.Hue, Panel.CustomAccent.Saturation, Panel.CustomAccent.Value =
+            Color3.toHSV(Panel.Appearance.AccentColor)
+        Panel.customAccentTracks = {}
+
+        Panel.refreshCustomAccentPicker = function()
+            if not Panel.CustomAccent then
+                return
+            end
+            local hue = Panel.CustomAccent.Hue
+            local saturation = Panel.CustomAccent.Saturation
+            local value = Panel.CustomAccent.Value
+            local color = Color3.fromHSV(hue, saturation, value)
+            local hover = color:Lerp(Color3.new(1, 1, 1), 0.18)
+
+            Panel.Appearance.AccentName = "Custom"
+            Panel.Appearance.AccentColor = color
+            Panel.Appearance.AccentHover = hover
+            Panel.accentStatusLabel.Text = string.format(
+                "CUSTOM RGB: %d, %d, %d",
+                math.floor(color.R * 255 + 0.5),
+                math.floor(color.G * 255 + 0.5),
+                math.floor(color.B * 255 + 0.5)
+            )
+            Panel.customAccentPreview.BackgroundColor3 = color
+
+            local hueColor = Color3.fromHSV(hue, 1, 1)
+            local tracks = Panel.customAccentTracks
+            tracks.HueGradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)),
+                ColorSequenceKeypoint.new(0.17, Color3.fromHSV(0.17, 1, 1)),
+                ColorSequenceKeypoint.new(0.34, Color3.fromHSV(0.34, 1, 1)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromHSV(0.5, 1, 1)),
+                ColorSequenceKeypoint.new(0.67, Color3.fromHSV(0.67, 1, 1)),
+                ColorSequenceKeypoint.new(0.84, Color3.fromHSV(0.84, 1, 1)),
+                ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)),
+            })
+            tracks.SaturationGradient.Color = ColorSequence.new(Color3.fromHSV(hue, 0, value), Color3.fromHSV(hue, 1, value))
+            tracks.ValueGradient.Color = ColorSequence.new(Color3.new(0, 0, 0), hueColor:Lerp(Color3.new(1, 1, 1), 1 - saturation))
+            for name, amount in pairs({Hue = hue, Saturation = saturation, Value = value}) do
+                local track = tracks[name]
+                track.Thumb.Position = UDim2.new(amount, -5, 0.5, -7)
+            end
+
+            Panel.applyVisualSettings()
+            Panel.refreshAppearanceControls()
+        end
+
+        local function setCustomAccentFromX(trackName, xPosition)
+            local track = Panel.customAccentTracks[trackName]
+            if not track then
+                return
+            end
+            local width = math.max(track.Bar.AbsoluteSize.X, 1)
+            local amount = math.clamp((xPosition - track.Bar.AbsolutePosition.X) / width, 0, 1)
+            Panel.CustomAccent[trackName] = amount
+            Panel.refreshCustomAccentPicker()
+        end
+
+        local function createCustomAccentTrack(name, yPosition)
+            local row = Instance.new("Frame")
+            row.Name = name .. "SliderRow"
+            row.Size = UDim2.new(1, -24, 0, 22)
+            row.Position = UDim2.fromOffset(12, yPosition)
+            row.BackgroundTransparency = 1
+            row.ZIndex = 884
+            row.Parent = Panel.customAccentSection
+
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.fromOffset(62, 22)
+            label.BackgroundTransparency = 1
+            label.Text = string.upper(name)
+            label.TextColor3 = Panel.CONFIG.UI.Gray
+            label.TextSize = 9
+            label.Font = Enum.Font.Gotham
+            label.TextXAlignment = Enum.TextXAlignment.Left
+            label.ZIndex = 885
+            label.Parent = row
+
+            local bar = Instance.new("TextButton")
+            bar.Name = "Track"
+            bar.Size = UDim2.new(1, -82, 0, 10)
+            bar.Position = UDim2.fromOffset(62, 6)
+            bar.BackgroundColor3 = Panel.CONFIG.UI.Darker
+            bar.BorderSizePixel = 0
+            bar.Text = ""
+            bar.AutoButtonColor = false
+            bar.ZIndex = 885
+            bar.Parent = row
+            Panel.addCorner(bar, 5)
+
+            local gradient = Instance.new("UIGradient")
+            gradient.Parent = bar
+
+            local thumb = Instance.new("Frame")
+            thumb.Name = "Thumb"
+            thumb.Size = UDim2.fromOffset(10, 14)
+            thumb.BackgroundColor3 = Panel.CONFIG.UI.White
+            thumb.BorderSizePixel = 0
+            thumb.ZIndex = 887
+            thumb.Parent = bar
+            Panel.addCorner(thumb, 4)
+            Panel.addStroke(thumb, Color3.fromRGB(0, 0, 0), 0.2, 1)
+
+            Panel.customAccentTracks[name] = {
+                Bar = bar,
+                Thumb = thumb,
+                Gradient = gradient,
+            }
+            if name == "Hue" then
+                Panel.customAccentTracks.HueGradient = gradient
+            elseif name == "Saturation" then
+                Panel.customAccentTracks.SaturationGradient = gradient
+            else
+                Panel.customAccentTracks.ValueGradient = gradient
+            end
+
+            Panel.addConnection(bar.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1
+                    or input.UserInputType == Enum.UserInputType.Touch then
+                    Panel.customAccentDragging = name
+                    setCustomAccentFromX(name, input.Position.X)
+                end
+            end))
+        end
+
+        createCustomAccentTrack("Hue", 58)
+        createCustomAccentTrack("Saturation", 84)
+        createCustomAccentTrack("Value", 110)
+
+        Panel.customAccentPreview = Instance.new("Frame")
+        Panel.customAccentPreview.Name = "CustomAccentPreview"
+        Panel.customAccentPreview.Size = UDim2.fromOffset(20, 20)
+        Panel.customAccentPreview.Position = UDim2.new(1, -34, 0, 126)
+        Panel.customAccentPreview.BorderSizePixel = 0
+        Panel.customAccentPreview.ZIndex = 885
+        Panel.customAccentPreview.Parent = Panel.customAccentSection
+        Panel.addCorner(Panel.customAccentPreview, 6)
+        Panel.addStroke(Panel.customAccentPreview, Color3.new(1, 1, 1), 0.4, 1)
+
+        Panel.addConnection(Panel.UserInputService.InputChanged:Connect(function(input)
+            if Panel.customAccentDragging and (
+                input.UserInputType == Enum.UserInputType.MouseMovement
+                or input.UserInputType == Enum.UserInputType.Touch
+            ) then
+                setCustomAccentFromX(Panel.customAccentDragging, input.Position.X)
+            end
+        end))
+        Panel.addConnection(Panel.UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                Panel.customAccentDragging = nil
+            end
+        end))
+        Panel.refreshCustomAccentPicker()
 
         Panel.visualSection = Panel.createSettingsSection(
             "VISUAL STYLE",
@@ -1227,9 +1431,10 @@ Panel.initialize = function()
             Sharp = {Radius = 3, Label = "SHARP"},
             Soft = {Radius = 8, Label = "SOFT"},
             Round = {Radius = 14, Label = "ROUND"},
+            Pill = {Radius = 22, Label = "PILL"},
         }
 
-        for index, styleName in ipairs({"Sharp", "Soft", "Round"}) do
+        for index, styleName in ipairs({"Sharp", "Soft", "Round", "Pill"}) do
             local selectedStyleName = styleName
             local option = Panel.cornerOptions[selectedStyleName]
             local selectedOption = option
@@ -1237,8 +1442,8 @@ Panel.initialize = function()
                 Panel.visualSection,
                 "Corner_" .. styleName,
                 option.Label,
-                UDim2.fromOffset(63, 26),
-                UDim2.fromOffset(12 + ((index - 1) * 69), 110)
+                UDim2.fromOffset(48, 26),
+                UDim2.fromOffset(12 + ((index - 1) * 53), 110)
             )
             button:SetAttribute("CornerChoice", selectedStyleName)
             Panel.cornerButtons[selectedStyleName] = button
@@ -1273,10 +1478,13 @@ Panel.initialize = function()
             Panel.Appearance.AnimationSpeed = "Normal"
             Panel.Appearance.BackgroundMode = "Solid"
             Panel.Appearance.BackgroundTransparency = 0
+            Panel.CustomAccent.Hue, Panel.CustomAccent.Saturation, Panel.CustomAccent.Value =
+                Color3.toHSV(Panel.Appearance.AccentColor)
             Panel.PANEL_OPEN_INFO = TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
             Panel.PANEL_CLOSE_INFO = TweenInfo.new(0.40, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
             Panel.applyVisualSettings()
             Panel.refreshAppearanceControls()
+            Panel.refreshCustomAccentPicker()
         end))
 
         Panel.effectsSection = Panel.createSettingsSection(
