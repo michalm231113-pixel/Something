@@ -14,6 +14,11 @@ if not Panel.RunService:IsClient() then
     return
 end
 
+if not Panel.RunService:IsStudio() then
+    warn("[MegaPanel] This NPC test panel only runs inside Roblox Studio.")
+    return
+end
+
 Panel.LocalPlayer = Panel.Players.LocalPlayer
 if not Panel.LocalPlayer then
     warn("[MegaPanel] Players.LocalPlayer is unavailable. Put this LocalScript in StarterPlayerScripts.")
@@ -142,6 +147,7 @@ Panel.initialize = function()
             InfiniteJump = Enum.KeyCode.Z,
             Noclip = Enum.KeyCode.T,
             Aimbot = Enum.KeyCode.X,
+            AutoShoot = Enum.KeyCode.B,
             NextTarget = Enum.KeyCode.C,
             AimbotSettings = Enum.KeyCode.RightAlt,
             Highlight = Enum.KeyCode.H,
@@ -165,6 +171,7 @@ Panel.initialize = function()
         Flying = false,
         Noclip = false,
         Aimbot = false,
+        AutoShoot = false,
         Highlight = true,
         FullBright = false,
         ClickTP = false,
@@ -302,6 +309,7 @@ Panel.initialize = function()
         "MegaPanelV13_PlayerTP",
         "MegaPanelV13_LocalPlayer",
         "MegaPanelV14_AimLab",
+        "MegaPanelV14_AutoShoot",
     }) do
         Panel.ContextActionService:UnbindAction(actionName)
     end
@@ -559,18 +567,26 @@ Panel.initialize = function()
         if hotkey then
             hotkey.Size = UDim2.fromOffset(38, 22)
             hotkey.TextSize = 9
+            Panel.mainHotkeyLabels = Panel.mainHotkeyLabels or {}
+            for featureName, configuredKey in pairs(Panel.CONFIG.FeatureKeys) do
+                if configuredKey == keyCode then
+                    Panel.mainHotkeyLabels[featureName] = hotkey
+                    break
+                end
+            end
         end
 
         return button
     end
     Panel.infiniteJumpButton = Panel.createMainButton("Infinite Jump: OFF", Panel.CONFIG.FeatureKeys.InfiniteJump)
     Panel.flyButton = Panel.createMainButton("Fly: OFF", Panel.CONFIG.FeatureKeys.Fly)
-    Panel.aimbotButton = Panel.createMainButton("Aim Assist: OFF", Panel.CONFIG.FeatureKeys.Aimbot)
+    Panel.aimbotButton = Panel.createMainButton("Aimbot: OFF", Panel.CONFIG.FeatureKeys.Aimbot)
+    Panel.autoShootButton = Panel.createMainButton("Auto Shoot: OFF", Panel.CONFIG.FeatureKeys.AutoShoot)
     Panel.noclipButton = Panel.createMainButton("Noclip: OFF", Panel.CONFIG.FeatureKeys.Noclip)
-    Panel.highlightButton = Panel.createMainButton("Highlight: ON", Panel.CONFIG.FeatureKeys.Highlight)
+    Panel.highlightButton = Panel.createMainButton("ESP: ON", Panel.CONFIG.FeatureKeys.Highlight)
     Panel.playerTPButton = Panel.createMainButton("Player Teleport", Panel.CONFIG.FeatureKeys.PlayerTP)
     Panel.localPlayerButton = Panel.createMainButton("Local Player", Panel.CONFIG.FeatureKeys.LocalPlayer)
-    Panel.aimLabButton = Panel.createMainButton("Aim Lab Settings", Panel.CONFIG.FeatureKeys.AimbotSettings)
+    Panel.aimLabButton = Panel.createMainButton("Aimbot Settings", Panel.CONFIG.FeatureKeys.AimbotSettings)
     Panel.settingsButton = Panel.createMainButton("Settings", nil)
     Panel.noteLabel = Instance.new("TextLabel")
     Panel.noteLabel.Name = "Note"
@@ -891,6 +907,16 @@ Panel.initialize = function()
                 Panel.Appearance.BackgroundMode = savedAppearance.BackgroundMode
                 Panel.Appearance.BackgroundTransparency = backgroundModes[savedAppearance.BackgroundMode]
             end
+            if type(savedAppearance.FeatureKeys) == "table" then
+                for featureName, keyName in pairs(savedAppearance.FeatureKeys) do
+                    if Panel.CONFIG.FeatureKeys[featureName] and type(keyName) == "string" then
+                        local keyCode = Enum.KeyCode[keyName]
+                        if keyCode then
+                            Panel.CONFIG.FeatureKeys[featureName] = keyCode
+                        end
+                    end
+                end
+            end
         end
 
         Panel.scheduleAppearanceSave = function()
@@ -916,7 +942,11 @@ Panel.initialize = function()
                     TextScale = a.TextScale,
                     AnimationSpeed = a.AnimationSpeed,
                     BackgroundMode = a.BackgroundMode,
+                    FeatureKeys = {},
                 }
+                for featureName, keyCode in pairs(Panel.CONFIG.FeatureKeys) do
+                    saved.FeatureKeys[featureName] = keyCode.Name
+                end
                 local saveOk, encoded = pcall(function()
                     return HttpService:JSONEncode(saved)
                 end)
@@ -1037,6 +1067,7 @@ Panel.initialize = function()
             if Panel.aimLabHint then Panel.aimLabHint.TextColor3 = ui.Gray end
             if Panel.settingsScroll then Panel.settingsScroll.ScrollBarImageColor3 = ui.Orange end
             if Panel.aimLabFOVStroke then Panel.aimLabFOVStroke.Color = ui.Orange end
+            if Panel.aimTargetMarkerStroke then Panel.aimTargetMarkerStroke.Color = ui.Orange end
         end
 
         Panel.refreshAppearanceControls = function()
@@ -1732,6 +1763,59 @@ Panel.initialize = function()
         end
 
         Panel.refreshAppearanceControls()
+        Panel.keybindDefinitions = {
+            {Feature = "ToggleGui", Label = "Toggle panel"},
+            {Feature = "Fly", Label = "Fly"},
+            {Feature = "InfiniteJump", Label = "Infinite jump"},
+            {Feature = "Noclip", Label = "Noclip"},
+            {Feature = "Aimbot", Label = "Aimbot"},
+            {Feature = "AutoShoot", Label = "Auto shoot"},
+            {Feature = "NextTarget", Label = "Next target"},
+            {Feature = "AimbotSettings", Label = "Aimbot settings"},
+            {Feature = "Highlight", Label = "ESP"},
+            {Feature = "AntiAFK", Label = "Anti-AFK"},
+            {Feature = "FullBright", Label = "Full bright"},
+            {Feature = "ClickTP", Label = "Click teleport"},
+            {Feature = "PlayerTP", Label = "Player panel"},
+            {Feature = "LocalPlayer", Label = "Local panel"},
+        }
+        Panel.featureKeyButtons = {}
+        local keySectionHeight = 58 + (#Panel.keybindDefinitions * 31)
+        Panel.keybindSection = Panel.createSettingsSection(
+            "KEYBINDINGS",
+            "Click a key, then press a new keyboard key. Escape cancels.",
+            keySectionHeight
+        )
+        for index, definition in ipairs(Panel.keybindDefinitions) do
+            local rowY = 54 + ((index - 1) * 31)
+            local label = Instance.new("TextLabel")
+            label.Name = "KeyLabel_" .. definition.Feature
+            label.Size = UDim2.new(1, -104, 0, 25)
+            label.Position = UDim2.fromOffset(14, rowY)
+            label.BackgroundTransparency = 1
+            label.Text = definition.Label
+            label.TextColor3 = Panel.CONFIG.UI.White
+            label.TextSize = 11
+            label.Font = Enum.Font.Gotham
+            label.TextXAlignment = Enum.TextXAlignment.Left
+            label.ZIndex = 884
+            label.Parent = Panel.keybindSection
+
+            local keyButton = Panel.createSettingsChoice(
+                Panel.keybindSection,
+                "Key_" .. definition.Feature,
+                Panel.getKeyDisplay(Panel.CONFIG.FeatureKeys[definition.Feature]),
+                UDim2.fromOffset(82, 25),
+                UDim2.new(1, -94, 0, rowY)
+            )
+            Panel.featureKeyButtons[definition.Feature] = keyButton
+            Panel.addConnection(keyButton.MouseButton1Click:Connect(function()
+                if Panel.startKeyCapture then
+                    Panel.startKeyCapture(definition.Feature)
+                end
+            end))
+        end
+
         Panel.appearanceReadyForSave = true
     end
 
@@ -2012,7 +2096,7 @@ Panel.initialize = function()
     Panel.aimLabTitle.Size = UDim2.new(1, -54, 0, 34)
     Panel.aimLabTitle.Position = UDim2.fromOffset(12, 8)
     Panel.aimLabTitle.BackgroundTransparency = 1
-    Panel.aimLabTitle.Text = "AIM ASSIST // TARGETING"
+    Panel.aimLabTitle.Text = "AIMBOT // TARGETING"
     Panel.aimLabTitle.TextColor3 = Panel.CONFIG.UI.Orange
     Panel.aimLabTitle.TextSize = 18
     Panel.aimLabTitle.Font = Enum.Font.GothamBold
@@ -2041,7 +2125,7 @@ Panel.initialize = function()
     Panel.aimLabStatus.Position = UDim2.fromOffset(12, 48)
     Panel.aimLabStatus.BackgroundColor3 = Panel.CONFIG.UI.Darker
     Panel.aimLabStatus.BorderSizePixel = 0
-    Panel.aimLabStatus.Text = "AIM ASSIST • READY"
+    Panel.aimLabStatus.Text = "AIMBOT • READY"
     Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Green
     Panel.aimLabStatus.TextSize = 11
     Panel.aimLabStatus.Font = Enum.Font.GothamBold
@@ -2067,7 +2151,7 @@ Panel.initialize = function()
     Panel.addPadding(Panel.aimLabTarget, 10, 8, 0, 0)
     Panel.addStroke(Panel.aimLabTarget, Color3.new(1, 1, 1), 0.82, 1)
 
-    Panel.aimLabMasterButton, Panel.aimLabMasterText = Panel.createButton(Panel.aimLabFrame, "AIM ASSIST: OFF", nil)
+    Panel.aimLabMasterButton, Panel.aimLabMasterText = Panel.createButton(Panel.aimLabFrame, "AIMBOT: OFF", nil)
     Panel.aimLabMasterButton.Name = "AimAssistToggle"
     Panel.aimLabMasterButton.Position = UDim2.fromOffset(12, 130)
 
@@ -2196,6 +2280,16 @@ Panel.initialize = function()
         0.12,
         1.5
     )
+    Panel.aimTargetMarker = Instance.new("Frame")
+    Panel.aimTargetMarker.Name = "StudioNPCTargetMarker"
+    Panel.aimTargetMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+    Panel.aimTargetMarker.Size = UDim2.fromOffset(16, 16)
+    Panel.aimTargetMarker.BackgroundTransparency = 1
+    Panel.aimTargetMarker.Visible = false
+    Panel.aimTargetMarker.ZIndex = 960
+    Panel.aimTargetMarker.Parent = Panel.gui
+    Panel.addCorner(Panel.aimTargetMarker, 999)
+    Panel.aimTargetMarkerStroke = Panel.addStroke(Panel.aimTargetMarker, Panel.CONFIG.UI.Orange, 0, 2)
 
     Panel.PANEL_OPEN_INFO = TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
     Panel.PANEL_CLOSE_INFO = TweenInfo.new(0.40, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
@@ -2573,6 +2667,10 @@ Panel.initialize = function()
         end
     end
     Panel.stopNoclip = function()
+        if Panel.noclipConnection then
+            Panel.disconnectConnection(Panel.noclipConnection)
+            Panel.noclipConnection = nil
+        end
         for instance, originalValue in pairs(Panel.noclipOriginal) do
             if instance and instance.Parent then
                 instance.CanCollide = originalValue
@@ -2584,6 +2682,14 @@ Panel.initialize = function()
         Panel.state.Noclip = enabled
         if enabled then
             Panel.applyNoclipToCharacter()
+            if not Panel.noclipConnection then
+                Panel.noclipConnection = Panel.RunService.Stepped:Connect(function()
+                    if Panel.state.Noclip then
+                        Panel.applyNoclipToCharacter()
+                    end
+                end)
+                Panel.addConnection(Panel.noclipConnection)
+            end
         else
             Panel.stopNoclip()
         end
@@ -3193,7 +3299,7 @@ Panel.initialize = function()
                 end
             end
         end
-        Panel.setButtonState(Panel.highlightButton, enabled, "Highlight: " .. (enabled and "ON" or "OFF"))
+        Panel.setButtonState(Panel.highlightButton, enabled, "ESP: " .. (enabled and "ON" or "OFF"))
     end
     Panel.addConnection(Panel.highlightButton.MouseButton1Click:Connect(function()
         Panel.safeCall("toggle Highlight", function()
@@ -3316,8 +3422,8 @@ Panel.initialize = function()
                 return
             end
 
-            local targetPlayer = Panel.Players:GetPlayerFromCharacter(model)
-            if targetPlayer and not Panel.isEnemyPlayer(targetPlayer) then
+            -- This test tool never targets live player characters.
+            if Panel.Players:GetPlayerFromCharacter(model) then
                 return
             end
 
@@ -3341,13 +3447,107 @@ Panel.initialize = function()
             addCandidate(taggedInstance)
         end
 
-        for _, targetPlayer in ipairs(Panel.Players:GetPlayers()) do
-            if targetPlayer ~= Panel.LocalPlayer and targetPlayer.Character then
-                addCandidate(targetPlayer.Character)
+        return models
+    end
+
+    Panel.trainingHighlights = {}
+    Panel.clearTrainingHighlight = function(model)
+        local info = Panel.trainingHighlights[model]
+        if not info then
+            return
+        end
+        if info.highlight then
+            info.highlight:Destroy()
+        end
+        if info.billboard then
+            info.billboard:Destroy()
+        end
+        Panel.trainingHighlights[model] = nil
+    end
+    Panel.refreshHighlights = function(force)
+        if not Panel.state.Highlight then
+            return
+        end
+        local now = os.clock()
+        if not force and now - Panel.lastHighlightRefresh < Panel.CONFIG.Highlight.RefreshInterval then
+            return
+        end
+        Panel.lastHighlightRefresh = now
+
+        local active = {}
+        for _, model in ipairs(Panel.getTrainingTargetModels()) do
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local head = model:FindFirstChild("Head")
+            if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+                active[model] = true
+                local info = Panel.trainingHighlights[model]
+                if not info then
+                    info = {}
+                    Panel.trainingHighlights[model] = info
+                end
+                if not info.highlight or not info.highlight.Parent then
+                    local highlight = Instance.new("Highlight")
+                    highlight.Name = "MegaPanel_StudioNPC_ESP"
+                    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                    highlight.FillTransparency = Panel.CONFIG.Highlight.FillTransparency
+                    highlight.OutlineTransparency = Panel.CONFIG.Highlight.OutlineTransparency
+                    highlight.Parent = Panel.highlightFolder
+                    info.highlight = highlight
+                end
+                info.highlight.Adornee = model
+                info.highlight.FillColor = Panel.CONFIG.UI.Orange
+                info.highlight.OutlineColor = Panel.CONFIG.UI.White
+                info.highlight.Enabled = true
+
+                if not info.billboard or not info.billboard.Parent then
+                    local billboard = Instance.new("BillboardGui")
+                    billboard.Name = "MegaPanel_StudioNPC_Info"
+                    billboard.AlwaysOnTop = true
+                    billboard.LightInfluence = 0
+                    billboard.Size = UDim2.fromOffset(Panel.CONFIG.Highlight.BillboardSize.X, Panel.CONFIG.Highlight.BillboardSize.Y)
+                    billboard.StudsOffset = Panel.CONFIG.Highlight.StudsOffset
+                    billboard.MaxDistance = 1500
+                    billboard.Parent = Panel.PlayerGui
+                    local label = Instance.new("TextLabel")
+                    label.Name = "Info"
+                    label.Size = UDim2.fromScale(1, 1)
+                    label.BackgroundTransparency = 1
+                    label.TextColor3 = Panel.CONFIG.UI.White
+                    label.TextStrokeTransparency = 0.15
+                    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+                    label.TextSize = 14
+                    label.Font = Enum.Font.Gotham
+                    label.TextXAlignment = Enum.TextXAlignment.Center
+                    label.TextYAlignment = Enum.TextYAlignment.Center
+                    label.Parent = billboard
+                    info.billboard = billboard
+                    info.label = label
+                end
+                info.billboard.Adornee = head
+                info.billboard.Enabled = true
+                info.label.Text = string.format("%s\nHP: %.0f / %.0f", model.Name, math.max(0, humanoid.Health), math.max(0, humanoid.MaxHealth))
             end
         end
 
-        return models
+        for model in pairs(Panel.trainingHighlights) do
+            if not active[model] then
+                Panel.clearTrainingHighlight(model)
+            end
+        end
+    end
+    Panel.updateHighlightInfo = function()
+        -- NPC labels refresh with their Highlight instances.
+    end
+    Panel.setHighlight = function(enabled)
+        Panel.state.Highlight = enabled
+        if enabled then
+            Panel.refreshHighlights(true)
+        else
+            for model in pairs(Panel.trainingHighlights) do
+                Panel.clearTrainingHighlight(model)
+            end
+        end
+        Panel.setButtonState(Panel.highlightButton, enabled, "ESP: " .. (enabled and "ON" or "OFF"))
     end
 
     Panel.hasTrainingTargetLineOfSight = function(model, head, camera)
@@ -3433,7 +3633,7 @@ Panel.initialize = function()
         if model and (
             not model.Parent
             or model == Panel.Character
-            or (targetPlayer and not Panel.isEnemyPlayer(targetPlayer))
+            or targetPlayer ~= nil
         ) then
             model = nil
         end
@@ -3482,25 +3682,25 @@ Panel.initialize = function()
     Panel.refreshAimLabUI = function()
         local hasTarget = Panel.state.CurrentTarget ~= nil and Panel.state.CurrentTarget.Parent ~= nil
         if not Panel.state.Aimbot then
-            Panel.aimLabStatus.Text = "AIM ASSIST • READY"
+            Panel.aimLabStatus.Text = "AIMBOT • READY"
             Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Green
         elseif hasTarget then
-            Panel.aimLabStatus.Text = "AIM ASSIST • LOCKED"
+            Panel.aimLabStatus.Text = "AIMBOT • LOCKED"
             Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Green
         else
-            Panel.aimLabStatus.Text = "AIM ASSIST • SEARCHING TARGET"
+            Panel.aimLabStatus.Text = "AIMBOT • SEARCHING TARGET"
             Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Yellow
         end
 
         Panel.setButtonState(
             Panel.aimbotButton,
             Panel.state.Aimbot,
-            "Aim Assist: " .. (Panel.state.Aimbot and "ON" or "OFF")
+            "Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF")
         )
         Panel.setButtonState(
             Panel.aimLabMasterButton,
             Panel.state.Aimbot,
-            "AIM ASSIST: " .. (Panel.state.Aimbot and "ON" or "OFF")
+            "AIMBOT: " .. (Panel.state.Aimbot and "ON" or "OFF")
         )
         Panel.setButtonState(
             Panel.aimLabFOVButton,
@@ -3558,119 +3758,143 @@ Panel.initialize = function()
         end))
     end
 
-    Panel.ensureAimVirtualInput = function()
-        if Panel.aimVirtualInput then
-            return true
-        end
-        if not Panel.RunService:IsStudio() then
-            warn("[MegaPanel V14] Mouse aim assist is only supported in Roblox Studio.")
-            return false
-        end
-
-        Panel.aimVirtualInput = Panel.safeCall("create aim-assist virtual input", function()
-            return Panel.UserInputService:CreateVirtualInput()
-        end)
-        return Panel.aimVirtualInput ~= nil
-    end
-
     Panel.setAimbot = function(enabled)
-        if enabled and not Panel.ensureAimVirtualInput() then
-            Panel.state.Aimbot = false
-            Panel.setButtonState(Panel.aimbotButton, false, "Aim Assist: STUDIO ONLY")
-            Panel.setCurrentTarget(nil)
-            Panel.refreshAimLabUI()
-            return
-        end
-
         Panel.state.Aimbot = enabled
         if enabled then
             Panel.chooseTarget()
         else
             Panel.setCurrentTarget(nil)
-            local virtualInput = Panel.aimVirtualInput
-            Panel.aimVirtualInput = nil
-            if virtualInput then
-                Panel.safeCall("destroy aim-assist virtual input", function()
-                    virtualInput:Destroy()
-                end)
-            end
+            Panel.aimTargetMarker.Visible = false
         end
-
         Panel.refreshAimLabUI()
         if not enabled then
             Panel.aimLabFOVCircle.Visible = false
         end
     end
 
-    Panel.updateAimbot = function(deltaTime)
+    Panel.updateAimbot = function()
         if not Panel.state.Aimbot then
+            Panel.aimTargetMarker.Visible = false
             return
         end
-        if Panel.UserInputService:GetFocusedTextBox() then
-            return
-        end
-        if not Panel.isCharacterReady() then
+        if Panel.UserInputService:GetFocusedTextBox() or not Panel.isCharacterReady() then
             Panel.setCurrentTarget(nil)
+            Panel.aimTargetMarker.Visible = false
             return
         end
 
         local camera = workspace.CurrentCamera
         if not camera then
             Panel.setCurrentTarget(nil)
+            Panel.aimTargetMarker.Visible = false
             return
         end
 
         local targets = Panel.getValidTrainingTargets(camera)
         local selectedTarget = nil
-
         for _, target in ipairs(targets) do
             if target.Model == Panel.state.CurrentTarget then
                 selectedTarget = target
                 break
             end
         end
-
         if not selectedTarget then
             selectedTarget = targets[1]
             Panel.setCurrentTarget(selectedTarget and selectedTarget.Model or nil)
         end
-
         if not selectedTarget then
+            Panel.aimTargetMarker.Visible = false
             return
         end
 
-        local targetPosition, onScreen = camera:WorldToScreenPoint(selectedTarget.Head.Position)
-        if not onScreen or targetPosition.Z <= 0 then
+        local position, onScreen = camera:WorldToViewportPoint(selectedTarget.Head.Position)
+        if not onScreen or position.Z <= 0 then
+            Panel.aimTargetMarker.Visible = false
             return
         end
+        Panel.aimTargetMarker.Position = UDim2.fromOffset(position.X, position.Y)
+        Panel.aimTargetMarker.Visible = true
+    end
 
-        local virtualInput = Panel.aimVirtualInput
-        if not virtualInput then
-            return
+    Panel.findMouseTrainingTarget = function()
+        local mouseTarget = Panel.mouse and Panel.mouse.Target
+        if not mouseTarget then
+            return nil
         end
-
-        local dt = math.max(tonumber(deltaTime) or (1 / 60), 0)
-        local baseAlpha = math.clamp(Panel.CONFIG.Aimbot.Smoothness, 0.01, 1)
-        local alpha = 1 - math.pow(1 - baseAlpha, dt * 60)
-        local targetScreenPosition = Vector2.new(targetPosition.X, targetPosition.Y)
-
-        if Panel.UserInputService.MouseBehavior == Enum.MouseBehavior.Default then
-            local currentMousePosition = Panel.UserInputService:GetMouseLocation()
-            local nextMousePosition = currentMousePosition:Lerp(targetScreenPosition, alpha)
-            Panel.safeCall("move aim-assist mouse", function()
-                virtualInput:SendMousePosition(nextMousePosition)
+        for _, model in ipairs(Panel.getTrainingTargetModels()) do
+            if mouseTarget:IsDescendantOf(model) then
+                return model
+            end
+        end
+        return nil
+    end
+    Panel.stopAutoShootInput = function()
+        if Panel.autoShootActiveTool and Panel.autoShootActiveTool.Parent then
+            Panel.safeCall("stop Studio test tool", function()
+                Panel.autoShootActiveTool:Deactivate()
             end)
-        else
-            local currentMousePosition = Panel.UserInputService:GetMouseLocation()
-            local mouseDelta = (targetScreenPosition - currentMousePosition) * alpha
-            Panel.safeCall("move locked aim-assist mouse", function()
-                virtualInput:SendMouseDelta(mouseDelta)
-            end)
         end
+        Panel.autoShootActiveTool = nil
+    end
+    Panel.setAutoShoot = function(enabled)
+        Panel.state.AutoShoot = enabled
+        if not enabled then
+            Panel.stopAutoShootInput()
+        end
+        Panel.setButtonState(Panel.autoShootButton, enabled, "Auto Shoot: " .. (enabled and "ON" or "OFF"))
+    end
+    Panel.updateAutoShoot = function()
+        if not Panel.state.AutoShoot or not Panel.isCharacterReady() or not Panel.mouse then
+            Panel.stopAutoShootInput()
+            return
+        end
+        if Panel.mouseIsOverOurGui and Panel.mouseIsOverOurGui() then
+            Panel.stopAutoShootInput()
+            return
+        end
+
+        local model = Panel.findMouseTrainingTarget()
+        local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+        if not model or not humanoid or humanoid.Health <= 0 then
+            Panel.stopAutoShootInput()
+            return
+        end
+
+        local tool
+        for _, child in ipairs(Panel.Character:GetChildren()) do
+            if child:IsA("Tool") then
+                tool = child
+                break
+            end
+        end
+        if not tool then
+            Panel.stopAutoShootInput()
+            return
+        end
+
+        local now = os.clock()
+        if now < (Panel.autoShootNextTime or 0) then
+            return
+        end
+        Panel.autoShootNextTime = now + 0.12
+        Panel.autoShootActiveTool = tool
+        Panel.safeCall("activate Studio test tool", function()
+            tool:Activate()
+            task.delay(0.04, function()
+                if tool.Parent then
+                    pcall(function()
+                        tool:Deactivate()
+                    end)
+                end
+            end)
+        end)
     end
 
     Panel.addConnection(Panel.aimbotButton.MouseButton1Click:Connect(function()
         Panel.setAimbot(not Panel.state.Aimbot)
+    end))
+    Panel.addConnection(Panel.autoShootButton.MouseButton1Click:Connect(function()
+        Panel.setAutoShoot(not Panel.state.AutoShoot)
     end))
     Panel.addConnection(Panel.aimLabButton.MouseButton1Click:Connect(function()
         Panel.togglePanel(Panel.aimLabFrame)
@@ -3681,16 +3905,16 @@ Panel.initialize = function()
     Panel.addConnection(Panel.aimLabMasterButton.MouseButton1Click:Connect(function()
         Panel.setAimbot(not Panel.state.Aimbot)
     end))
-    Panel.createAimLabControlConnection(Panel.aimLabFOVButton, "Aim Lab FOV filter", function()
+    Panel.createAimLabControlConnection(Panel.aimLabFOVButton, "Aimbot FOV filter", function()
         Panel.CONFIG.Aimbot.UseFOV = true
     end)
-    Panel.createAimLabControlConnection(Panel.aimLabPriorityButton, "Aim Lab target priority", function()
+    Panel.createAimLabControlConnection(Panel.aimLabPriorityButton, "Aimbot target priority", function()
         Panel.CONFIG.Aimbot.TargetPriority = Panel.CONFIG.Aimbot.TargetPriority == "SCREEN" and "DISTANCE" or "SCREEN"
     end)
-    Panel.createAimLabControlConnection(Panel.aimLabLineOfSightButton, "Aim Lab line of sight", function()
+    Panel.createAimLabControlConnection(Panel.aimLabLineOfSightButton, "Aimbot line of sight", function()
         Panel.CONFIG.Aimbot.RequireLineOfSight = true
     end)
-    Panel.createAimLabControlConnection(Panel.aimLabRingButton, "Aim Lab FOV ring", function()
+    Panel.createAimLabControlConnection(Panel.aimLabRingButton, "Aimbot FOV ring", function()
         Panel.CONFIG.Aimbot.ShowFOV = not Panel.CONFIG.Aimbot.ShowFOV
     end)
     Panel.addConnection(Panel.aimLabSmoothnessDown.MouseButton1Click:Connect(function()
@@ -3939,48 +4163,9 @@ Panel.initialize = function()
         Panel.setButtonState(Panel.antiAFKButton, false, "Anti-AFK: OFF")
     end
     Panel.startAntiAFK = function()
-        if Panel.antiAFKConnection then
-            Panel.disconnectConnection(Panel.antiAFKConnection)
-            Panel.antiAFKConnection = nil
-        end
-
-        -- Roblox documents VirtualInput as Studio-only; don't show Anti-AFK as ON in live games.
-        if not Panel.RunService:IsStudio() then
-            Panel.state.AntiAFK = false
-            Panel.setButtonState(Panel.antiAFKButton, false, "Anti-AFK: STUDIO ONLY")
-            warn("[MegaPanel V14] Anti-AFK input simulation is only supported in Roblox Studio.")
-            return
-        end
-
-        Panel.antiAFKVirtualInput = Panel.safeCall("create Anti-AFK virtual input", function()
-            return Panel.UserInputService:CreateVirtualInput()
-        end)
-
-        if not Panel.antiAFKVirtualInput then
-            Panel.state.AntiAFK = false
-            Panel.setButtonState(Panel.antiAFKButton, false, "Anti-AFK: ERROR")
-            warn("[MegaPanel V14] Anti-AFK could not create VirtualInput in this runtime.")
-            return
-        end
-
-        Panel.state.AntiAFK = true
-        Panel.antiAFKConnection = Panel.LocalPlayer.Idled:Connect(function(idleTime)
-            if not Panel.state.AntiAFK or Panel.destroyed then
-                return
-            end
-
-            local inputSent = Panel.sendAntiAFKActivity()
-            if inputSent then
-                print(("[MegaPanel V14] Anti-AFK activity sent after %.0f seconds idle.")
-                    :format(idleTime or 0))
-            else
-                warn(("[MegaPanel V14] Anti-AFK could not send activity after %.0f seconds idle.")
-                    :format(idleTime or 0))
-            end
-        end)
-
-        Panel.addConnection(Panel.antiAFKConnection)
-        Panel.setButtonState(Panel.antiAFKButton, true, "Anti-AFK: ON")
+        Panel.state.AntiAFK = false
+        Panel.setButtonState(Panel.antiAFKButton, false, "Anti-AFK: UNAVAILABLE")
+        warn("[MegaPanel] Roblox LocalScripts cannot create VirtualInput. Anti-AFK input simulation is unavailable.")
     end
     Panel.setAntiAFK = function(enabled)
         if enabled then
@@ -4187,15 +4372,12 @@ Panel.initialize = function()
             Panel.updateFly()
             Panel.updateAimLabFOVPosition()
             Panel.updateAimbot(deltaTime)
+            Panel.updateAutoShoot()
             if Panel.state.Highlight then
                 Panel.refreshHighlights(false)
                 Panel.updateHighlightInfo(false)
             end
             Panel.updateFullBright()
-            if Panel.state.Noclip and os.clock() - Panel.lastNoclipUpdate >= Panel.CONFIG.Noclip.RefreshInterval then
-                Panel.lastNoclipUpdate = os.clock()
-                Panel.applyNoclipToCharacter()
-            end
             if Panel.isCharacterReady() then
                 if Panel.state.WalkSpeedEnabled and not Panel.state.Flying then
                     Panel.Humanoid.WalkSpeed = Panel.state.WalkSpeed
@@ -4207,11 +4389,32 @@ Panel.initialize = function()
             end
         end
     )
+    Panel.featureActionNames = {
+        ToggleGui = "MegaPanelV13_ToggleGui",
+        Fly = "MegaPanelV13_Fly",
+        InfiniteJump = "MegaPanelV13_InfiniteJump",
+        Noclip = "MegaPanelV13_Noclip",
+        Aimbot = "MegaPanelV13_Aimbot",
+        AutoShoot = "MegaPanelV14_AutoShoot",
+        NextTarget = "MegaPanelV13_NextTarget",
+        AimbotSettings = "MegaPanelV14_AimLab",
+        Highlight = "MegaPanelV13_Highlight",
+        AntiAFK = "MegaPanelV13_AFKAlert",
+        FullBright = "MegaPanelV13_FullBright",
+        ClickTP = "MegaPanelV13_ClickTP",
+        PlayerTP = "MegaPanelV13_PlayerTP",
+        LocalPlayer = "MegaPanelV13_LocalPlayer",
+    }
+    Panel.keyCallbacks = {}
     Panel.bindKey = function(actionName, keyCode, callback)
         if not keyCode then
             return
         end
-        table.insert(Panel.ActionNames, actionName)
+        Panel.keyCallbacks[actionName] = callback
+        if not table.find(Panel.ActionNames, actionName) then
+            table.insert(Panel.ActionNames, actionName)
+        end
+        Panel.ContextActionService:UnbindAction(actionName)
         Panel.ContextActionService:BindAction(
             actionName,
             function(_, inputState)
@@ -4219,6 +4422,9 @@ Panel.initialize = function()
                     return Enum.ContextActionResult.Pass
                 end
                 if inputState ~= Enum.UserInputState.Begin then
+                    return Enum.ContextActionResult.Pass
+                end
+                if Panel.pendingKeybind then
                     return Enum.ContextActionResult.Pass
                 end
                 if keyCode ~= Panel.CONFIG.FeatureKeys.ToggleGui
@@ -4232,6 +4438,72 @@ Panel.initialize = function()
             keyCode
         )
     end
+    Panel.refreshFeatureKeyDisplay = function(featureName)
+        local keyCode = Panel.CONFIG.FeatureKeys[featureName]
+        local display = keyCode and Panel.getKeyDisplay(keyCode) or "NONE"
+        local keyButton = Panel.featureKeyButtons and Panel.featureKeyButtons[featureName]
+        if keyButton and keyButton.Parent then
+            keyButton.Text = display
+        end
+        local mainLabel = Panel.mainHotkeyLabels and Panel.mainHotkeyLabels[featureName]
+        if mainLabel and mainLabel.Parent then
+            mainLabel.Text = display
+        end
+    end
+    Panel.setFeatureKey = function(featureName, keyCode)
+        local actionName = Panel.featureActionNames[featureName]
+        if not actionName or not keyCode or not Panel.keyCallbacks[actionName] then
+            return false
+        end
+        for otherFeature, otherKey in pairs(Panel.CONFIG.FeatureKeys) do
+            if otherFeature ~= featureName and otherKey == keyCode then
+                return false
+            end
+        end
+        Panel.CONFIG.FeatureKeys[featureName] = keyCode
+        Panel.bindKey(actionName, keyCode, Panel.keyCallbacks[actionName])
+        Panel.refreshFeatureKeyDisplay(featureName)
+        Panel.scheduleAppearanceSave()
+        return true
+    end
+    Panel.startKeyCapture = function(featureName)
+        if not Panel.CONFIG.FeatureKeys[featureName] then
+            return
+        end
+        Panel.pendingKeybind = featureName
+        local button = Panel.featureKeyButtons and Panel.featureKeyButtons[featureName]
+        if button then
+            button.Text = "PRESS KEY"
+        end
+    end
+    Panel.addConnection(Panel.UserInputService.InputBegan:Connect(function(input)
+        local featureName = Panel.pendingKeybind
+        if not featureName or input.UserInputType ~= Enum.UserInputType.Keyboard then
+            return
+        end
+        local keyCode = input.KeyCode
+        if keyCode == Enum.KeyCode.Unknown then
+            return
+        end
+        if keyCode == Enum.KeyCode.Escape then
+            Panel.pendingKeybind = nil
+            Panel.refreshFeatureKeyDisplay(featureName)
+            return
+        end
+        if not Panel.setFeatureKey(featureName, keyCode) then
+            local button = Panel.featureKeyButtons and Panel.featureKeyButtons[featureName]
+            if button then
+                button.Text = "KEY USED"
+            end
+            return
+        end
+        task.defer(function()
+            if Panel.pendingKeybind == featureName then
+                Panel.pendingKeybind = nil
+                Panel.refreshFeatureKeyDisplay(featureName)
+            end
+        end)
+    end))
     Panel.bindKey("MegaPanelV13_ToggleGui", Panel.CONFIG.FeatureKeys.ToggleGui, function()
         Panel.toggleGuiVisibility()
     end)
@@ -4250,6 +4522,9 @@ Panel.initialize = function()
     end)
     Panel.bindKey("MegaPanelV13_Aimbot", Panel.CONFIG.FeatureKeys.Aimbot, function()
         Panel.setAimbot(not Panel.state.Aimbot)
+    end)
+    Panel.bindKey("MegaPanelV14_AutoShoot", Panel.CONFIG.FeatureKeys.AutoShoot, function()
+        Panel.setAutoShoot(not Panel.state.AutoShoot)
     end)
     Panel.bindKey("MegaPanelV13_NextTarget", Panel.CONFIG.FeatureKeys.NextTarget, function()
         if Panel.state.Aimbot then
@@ -4277,6 +4552,9 @@ Panel.initialize = function()
     Panel.bindKey("MegaPanelV13_LocalPlayer", Panel.CONFIG.FeatureKeys.LocalPlayer, function()
         Panel.toggleSidePanel(Panel.localFrame)
     end)
+    for featureName in pairs(Panel.CONFIG.FeatureKeys) do
+        Panel.refreshFeatureKeyDisplay(featureName)
+    end
     Panel.getCharacterParts()
     Panel.snapshotGameMovementValues()
     Panel.setupCharacter(Panel.Character)
@@ -4284,10 +4562,11 @@ Panel.initialize = function()
     Panel.safeCall("initial highlight refresh", Panel.refreshHighlights)
     Panel.setButtonState(Panel.infiniteJumpButton, Panel.state.InfiniteJump, "Infinite Jump: " .. (Panel.state.InfiniteJump and "ON" or "OFF"))
     Panel.setButtonState(Panel.flyButton, Panel.state.Flying, "Fly: " .. (Panel.state.Flying and "ON" or "OFF"))
-    Panel.setButtonState(Panel.aimbotButton, Panel.state.Aimbot, "Aim Assist: " .. (Panel.state.Aimbot and "ON" or "OFF"))
+    Panel.setButtonState(Panel.aimbotButton, Panel.state.Aimbot, "Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF"))
+    Panel.setButtonState(Panel.autoShootButton, Panel.state.AutoShoot, "Auto Shoot: " .. (Panel.state.AutoShoot and "ON" or "OFF"))
     Panel.refreshAimLabUI()
     Panel.setButtonState(Panel.noclipButton, Panel.state.Noclip, "Noclip: " .. (Panel.state.Noclip and "ON" or "OFF"))
-    Panel.setButtonState(Panel.highlightButton, Panel.state.Highlight, "Highlight: " .. (Panel.state.Highlight and "ON" or "OFF"))
+    Panel.setButtonState(Panel.highlightButton, Panel.state.Highlight, "ESP: " .. (Panel.state.Highlight and "ON" or "OFF"))
     Panel.setButtonState(Panel.walkSpeedToggle, Panel.state.WalkSpeedEnabled, "WalkSpeed: " .. (Panel.state.WalkSpeedEnabled and "ON" or "OFF"))
     Panel.setButtonState(Panel.jumpPowerToggle, Panel.state.JumpPowerEnabled, "JumpPower: " .. (Panel.state.JumpPowerEnabled and "ON" or "OFF"))
     Panel.setButtonState(Panel.antiAFKButton, Panel.state.AntiAFK, "Anti-AFK: " .. (Panel.state.AntiAFK and "ON" or "OFF"))
@@ -4302,8 +4581,11 @@ Panel.initialize = function()
         Panel.destroyed = true
         Panel.state.InfiniteJump = false
         Panel.state.Aimbot = false
+        Panel.state.AutoShoot = false
+        Panel.stopAutoShootInput()
         Panel.state.CurrentTarget = nil
         Panel.aimLabFOVCircle.Visible = false
+        Panel.aimTargetMarker.Visible = false
         Panel.state.Noclip = false
         Panel.state.ClickTP = false
         Panel.state.Highlight = false
@@ -4328,12 +4610,6 @@ Panel.initialize = function()
         if Panel.state.AntiAFK then
             Panel.stopAntiAFK()
         end
-        if Panel.aimVirtualInput then
-            Panel.safeCall("destroy aim-assist virtual input", function()
-                Panel.aimVirtualInput:Destroy()
-            end)
-            Panel.aimVirtualInput = nil
-        end
         if Panel.originalLighting then
             Panel.state.FullBright = false
             Panel.stopFullBright()
@@ -4356,6 +4632,9 @@ Panel.initialize = function()
                 end)
             end
             Panel.highlights[player] = nil
+        end
+        for model in pairs(Panel.trainingHighlights or {}) do
+            Panel.safeCall("cleanup Studio NPC ESP", Panel.clearTrainingHighlight, model)
         end
         if Panel.highlightFolder then
             Panel.safeCall("cleanup highlight folder", function()
@@ -4407,7 +4686,7 @@ Panel.initialize = function()
     print("[MegaPanel V14 Cosmic] F1 = GUI")
     print("[MegaPanel V14 Cosmic] X = Aimbot")
     print("[MegaPanel V14 Cosmic] C = Next Target")
-    print("[MegaPanel V14 Cosmic] H = Highlight")
+    print("[MegaPanel V14 Cosmic] H = ESP")
     print("[MegaPanel V14 Cosmic] K = Anti-AFK")
 
 end
