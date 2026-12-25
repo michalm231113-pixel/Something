@@ -831,6 +831,12 @@ Panel.initialize = function()
                     panel.BackgroundColor3 = ui.Dark
                     panel.BackgroundTransparency = Panel.Appearance.BackgroundTransparency
 
+                    local cachedAppearance = Panel.panelAppearance and Panel.panelAppearance[panel]
+                    local cachedPanelProperties = cachedAppearance and cachedAppearance.Properties[panel]
+                    if cachedPanelProperties then
+                        cachedPanelProperties.BackgroundTransparency = Panel.Appearance.BackgroundTransparency
+                    end
+
                     for _, object in ipairs(panel:GetDescendants()) do
                         if object:IsA("UIGradient") then
                             object.Color = ColorSequence.new({
@@ -2031,7 +2037,7 @@ Panel.initialize = function()
             if Panel.settingsWasVisibleBeforeGuiHide then
                 Panel.animatePanel(Panel.settingsFrame, false)
             end
-            task.delay(0.42, function()
+            task.delay(Panel.PANEL_CLOSE_INFO.Time + 0.05, function()
                 if not Panel.guiVisible and Panel.gui and Panel.gui.Parent then
                     Panel.gui.Enabled = false
                 end
@@ -3399,13 +3405,19 @@ Panel.initialize = function()
         button.AutoButtonColor = false
         button.Text = player.Name
         button.TextColor3 = Color3.new(1, 1, 1)
-        button.TextSize = 12
+        local appearance = Panel.Appearance
+        local textScale = appearance and appearance.TextScale or 1
+        button:SetAttribute("BaseTextSize", 12)
+        button.TextSize = math.max(8, math.floor(12 * textScale + 0.5))
         button.Font = Enum.Font.GothamBold
         button.TextTruncate = Enum.TextTruncate.AtEnd
         button.ZIndex = 852
         button.Parent = Panel.playerTPScroll
-        Panel.addCorner(button, 7)
-        Panel.addStroke(button, Color3.fromRGB(255, 255, 255), 0.72, 1)
+        Panel.addCorner(button, appearance and appearance.CornerRadius or 7)
+        local playerButtonStroke = Panel.addStroke(button, Color3.fromRGB(255, 255, 255), 0.72, 1)
+        if appearance then
+            playerButtonStroke.Enabled = appearance.ShowBorders
+        end
         Panel.addInstanceConnection(button, button.MouseEnter:Connect(function()
             button.BackgroundColor3 = Panel.CONFIG.UI.ButtonHover
         end))
@@ -4075,7 +4087,7 @@ Panel.initialize = function()
             Panel.animatePanel(Panel.settingsFrame, false)
         end
         Panel.aimLabFOVCircle.Visible = false
-        task.delay(0.42, Panel.cleanup)
+        task.delay(Panel.PANEL_CLOSE_INFO.Time + 0.05, Panel.cleanup)
     end))
     print("[MegaPanel V14 Cosmic] loaded successfully.")
     print("[MegaPanel V14 Cosmic] F1 = GUI")
