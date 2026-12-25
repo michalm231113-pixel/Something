@@ -3247,12 +3247,42 @@ Panel.initialize = function()
         end))
     end
 
+    Panel.ensureAimVirtualInput = function()
+        if Panel.aimVirtualInput then
+            return true
+        end
+        if not Panel.RunService:IsStudio() then
+            warn("[MegaPanel V14] Mouse aim assist is only supported in Roblox Studio.")
+            return false
+        end
+
+        Panel.aimVirtualInput = Panel.safeCall("create aim-assist virtual input", function()
+            return Panel.UserInputService:CreateVirtualInput()
+        end)
+        return Panel.aimVirtualInput ~= nil
+    end
+
     Panel.setAimbot = function(enabled)
+        if enabled and not Panel.ensureAimVirtualInput() then
+            Panel.state.Aimbot = false
+            Panel.setButtonState(Panel.aimbotButton, false, "Aim Assist: STUDIO ONLY")
+            Panel.setCurrentTarget(nil)
+            Panel.refreshAimLabUI()
+            return
+        end
+
         Panel.state.Aimbot = enabled
         if enabled then
             Panel.chooseTarget()
         else
             Panel.setCurrentTarget(nil)
+            local virtualInput = Panel.aimVirtualInput
+            Panel.aimVirtualInput = nil
+            if virtualInput then
+                Panel.safeCall("destroy aim-assist virtual input", function()
+                    virtualInput:Destroy()
+                end)
+            end
         end
 
         Panel.refreshAimLabUI()
@@ -3298,18 +3328,34 @@ Panel.initialize = function()
             return
         end
 
-        local origin = camera.CFrame.Position
-        local targetPosition = selectedTarget.Head.Position
-        if (targetPosition - origin).Magnitude <= 0.001 then
+        local targetPosition, onScreen = camera:WorldToScreenPoint(selectedTarget.Head.Position)
+        if not onScreen or targetPosition.Z <= 0 then
             return
         end
 
-        local desiredCFrame = CFrame.lookAt(origin, targetPosition)
+        local virtualInput = Panel.aimVirtualInput
+        if not virtualInput then
+            return
+        end
+
         local dt = math.max(tonumber(deltaTime) or (1 / 60), 0)
         local baseAlpha = math.clamp(Panel.CONFIG.Aimbot.Smoothness, 0.01, 1)
         local alpha = 1 - math.pow(1 - baseAlpha, dt * 60)
+        local targetScreenPosition = Vector2.new(targetPosition.X, targetPosition.Y)
 
-        camera.CFrame = camera.CFrame:Lerp(desiredCFrame, alpha)
+        if Panel.UserInputService.MouseBehavior == Enum.MouseBehavior.Default then
+            local currentMousePosition = Panel.UserInputService:GetMouseLocation()
+            local nextMousePosition = currentMousePosition:Lerp(targetScreenPosition, alpha)
+            Panel.safeCall("move aim-assist mouse", function()
+                virtualInput:SendMousePosition(nextMousePosition)
+            end)
+        else
+            local currentMousePosition = Panel.UserInputService:GetMouseLocation()
+            local mouseDelta = (targetScreenPosition - currentMousePosition) * alpha
+            Panel.safeCall("move locked aim-assist mouse", function()
+                virtualInput:SendMouseDelta(mouseDelta)
+            end)
+        end
     end
 
     Panel.addConnection(Panel.aimbotButton.MouseButton1Click:Connect(function()
@@ -3990,6 +4036,12 @@ Panel.initialize = function()
         end
         if Panel.state.AntiAFK then
             Panel.stopAntiAFK()
+        end
+        if Panel.aimVirtualInput then
+            Panel.safeCall("destroy aim-assist virtual input", function()
+                Panel.aimVirtualInput:Destroy()
+            end)
+            Panel.aimVirtualInput = nil
         end
         if Panel.originalLighting then
             Panel.state.FullBright = false
