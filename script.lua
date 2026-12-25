@@ -2698,6 +2698,21 @@ Panel.initialize = function()
         table.clear(Panel.noclipOriginal)
     end
     Panel.setNoclip = function(enabled)
+        local testControl = Panel.ReplicatedStorage:FindFirstChild("MegaPanelAppearanceStore")
+        if testControl and testControl:IsA("RemoteFunction") then
+            local requestOk, allowed = pcall(function()
+                return testControl:InvokeServer("SetNoclip", enabled)
+            end)
+            if not requestOk or allowed ~= true then
+                Panel.state.Noclip = false
+                Panel.stopNoclip()
+                Panel.setButtonState(Panel.noclipButton, false, "Noclip: SERVER BLOCKED")
+                warn("[MegaPanel] Noclip was rejected by the server. In a published game, the server must mark this tester with the MegaPanelTester attribute.")
+                return
+            end
+        else
+            warn("[MegaPanel] Noclip is client-side only because MegaPanelAppearanceStore.server.lua is missing.")
+        end
         Panel.state.Noclip = enabled
         if enabled then
             Panel.applyNoclipToCharacter()
