@@ -3472,8 +3472,9 @@ Panel.initialize = function()
             isOpening = panel.Visible
         end
 
-        if not isOpening then
-            for _, otherPanel in ipairs({Panel.localFrame, Panel.playerTPFrame, Panel.settingsFrame}) do
+        -- Settings is independent; only LocalPlayer and Player TP are mutually exclusive.
+        if not isOpening and (panel == Panel.localFrame or panel == Panel.playerTPFrame) then
+            for _, otherPanel in ipairs({Panel.localFrame, Panel.playerTPFrame}) do
                 if otherPanel ~= panel then
                     local otherIsOpen = Panel.panelTargetVisibility[otherPanel]
                     if otherIsOpen == nil then
