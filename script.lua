@@ -4083,83 +4083,12 @@ Panel.initialize = function()
         end)
     end))
     Panel.antiAFKConnection = nil
-    Panel.antiAFKVirtualInput = nil
-    Panel.sendAntiAFKActivity = function()
-        local virtualInput = Panel.antiAFKVirtualInput
-        if not virtualInput then
-            return false
-        end
-
-        local moved = false
-        local ok, result = pcall(function()
-            if Panel.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
-                virtualInput:SendMouseDelta(Vector2.new(1, 0))
-                moved = true
-                task.wait(0.05)
-                virtualInput:SendMouseDelta(Vector2.new(-1, 0))
-            else
-                local originalPosition = Panel.UserInputService:GetMouseLocation()
-                local camera = workspace.CurrentCamera
-                local viewportSize = camera and camera.ViewportSize or Vector2.new(1920, 1080)
-                local targetX = originalPosition.X + 1
-
-                if targetX >= viewportSize.X then
-                    targetX = math.max(0, originalPosition.X - 1)
-                end
-
-                local targetPosition = Vector2.new(targetX, originalPosition.Y)
-                local moveOk, moveError = pcall(function()
-                    virtualInput:SendMousePosition(targetPosition)
-                end)
-
-                if not moveOk then
-                    -- If the cursor is over Roblox CoreGui, use a neutral viewport point instead.
-                    local fallbackPosition = Vector2.new(
-                        math.max(1, viewportSize.X * 0.5),
-                        math.max(1, viewportSize.Y * 0.5)
-                    )
-                    local fallbackOk, fallbackError = pcall(function()
-                        virtualInput:SendMousePosition(fallbackPosition)
-                    end)
-
-                    if not fallbackOk then
-                        error(fallbackError or moveError)
-                    end
-                    moved = true
-                else
-                    moved = true
-                    task.wait(0.05)
-
-                    -- Restore the cursor when possible; the activity event has already been sent.
-                    pcall(function()
-                        virtualInput:SendMousePosition(originalPosition)
-                    end)
-                end
-            end
-        end)
-
-        if not ok then
-            warn("[MegaPanel V14] Anti-AFK input failed:", result)
-            return moved
-        end
-
-        return true
-    end
     Panel.stopAntiAFK = function()
         Panel.state.AntiAFK = false
         if Panel.antiAFKConnection then
             Panel.disconnectConnection(Panel.antiAFKConnection)
             Panel.antiAFKConnection = nil
         end
-
-        local virtualInput = Panel.antiAFKVirtualInput
-        Panel.antiAFKVirtualInput = nil
-        if virtualInput then
-            Panel.safeCall("destroy Anti-AFK virtual input", function()
-                virtualInput:Destroy()
-            end)
-        end
-
         Panel.setButtonState(Panel.antiAFKButton, false, "Anti-AFK: OFF")
     end
     Panel.startAntiAFK = function()
