@@ -727,20 +727,16 @@ Panel.initialize = function()
         }
         Panel.appearanceReadyForSave = false
         Panel.appearanceSaveGeneration = 0
-        Panel.SettingsSaveRemote = nil
-        local replicatedStorage = game:GetService("ReplicatedStorage")
-        local settingsRemotes = replicatedStorage:WaitForChild("MegaPanelSettings", 5)
-        local loadAppearanceRemote = settingsRemotes and settingsRemotes:WaitForChild("LoadAppearance", 5)
-        Panel.SettingsSaveRemote = settingsRemotes and settingsRemotes:WaitForChild("SaveAppearance", 5)
+        local HttpService = game:GetService("HttpService")
+        local appearanceAttribute = "MegaPanelAppearanceV1"
         local savedAppearance
-        if loadAppearanceRemote and loadAppearanceRemote:IsA("RemoteFunction") then
+        local savedJson = Panel.LocalPlayer:GetAttribute(appearanceAttribute)
+        if type(savedJson) == "string" then
             local loadOk, result = pcall(function()
-                return loadAppearanceRemote:InvokeServer()
+                return HttpService:JSONDecode(savedJson)
             end)
             if loadOk and type(result) == "table" then
                 savedAppearance = result
-            elseif not loadOk then
-                warn("[MegaPanel] Could not load saved appearance:", result)
             end
         end
 
@@ -898,17 +894,17 @@ Panel.initialize = function()
         end
 
         Panel.scheduleAppearanceSave = function()
-            if not Panel.appearanceReadyForSave or not Panel.SettingsSaveRemote then
+            if not Panel.appearanceReadyForSave then
                 return
             end
             Panel.appearanceSaveGeneration += 1
             local generation = Panel.appearanceSaveGeneration
             task.delay(1.5, function()
-                if generation ~= Panel.appearanceSaveGeneration or not Panel.SettingsSaveRemote then
+                if generation ~= Panel.appearanceSaveGeneration or not Panel.LocalPlayer then
                     return
                 end
                 local a = Panel.Appearance
-                Panel.SettingsSaveRemote:FireServer({
+                local saved = {
                     ThemeName = a.ThemeName,
                     AccentName = a.AccentName,
                     AccentColor = {R = a.AccentColor.R, G = a.AccentColor.G, B = a.AccentColor.B},
@@ -920,7 +916,15 @@ Panel.initialize = function()
                     TextScale = a.TextScale,
                     AnimationSpeed = a.AnimationSpeed,
                     BackgroundMode = a.BackgroundMode,
-                })
+                }
+                local saveOk, encoded = pcall(function()
+                    return HttpService:JSONEncode(saved)
+                end)
+                if saveOk then
+                    Panel.LocalPlayer:SetAttribute(appearanceAttribute, encoded)
+                else
+                    warn("[MegaPanel] Could not save appearance for this client session:", encoded)
+                end
             end)
         end
 
