@@ -76,7 +76,7 @@ local function cleanSettings(value)
     if validCorners[value.CornerStyle] then cleaned.CornerStyle = value.CornerStyle end
     if type(value.ShowBorders) == "boolean" then cleaned.ShowBorders = value.ShowBorders end
     if type(value.GradientEnabled) == "boolean" then cleaned.GradientEnabled = value.GradientEnabled end
-    if validScales[value.TextScale] then cleaned.TextScale = value.TextScale end
+    if finiteNumber(value.TextScale) and validScales[value.TextScale] then cleaned.TextScale = value.TextScale end
     if validSpeeds[value.AnimationSpeed] then cleaned.AnimationSpeed = value.AnimationSpeed end
     if validBackgrounds[value.BackgroundMode] then cleaned.BackgroundMode = value.BackgroundMode end
     return cleaned
