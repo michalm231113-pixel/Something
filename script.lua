@@ -610,7 +610,7 @@ Panel.initialize = function()
     Panel.settingsTitle.Text = "SETTINGS"
     Panel.settingsTitle.TextColor3 = Panel.CONFIG.UI.Orange
     Panel.settingsTitle.TextSize = 18
-    Panel.settingsTitle.Font = Enum.Font.GothamBold
+    Panel.settingsTitle.Font = Enum.Font.Gotham
     Panel.settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
     Panel.settingsTitle.ZIndex = 881
     Panel.settingsTitle.Parent = Panel.settingsFrame
@@ -623,7 +623,7 @@ Panel.initialize = function()
     Panel.settingsCloseButton.Text = "X"
     Panel.settingsCloseButton.TextColor3 = Panel.CONFIG.UI.White
     Panel.settingsCloseButton.TextSize = 16
-    Panel.settingsCloseButton.Font = Enum.Font.GothamBold
+    Panel.settingsCloseButton.Font = Enum.Font.Gotham
     Panel.settingsCloseButton.AutoButtonColor = false
     Panel.settingsCloseButton.ZIndex = 885
     Panel.settingsCloseButton.Parent = Panel.settingsFrame
@@ -1052,7 +1052,7 @@ Panel.initialize = function()
             button.Text = text
             button.TextColor3 = Panel.CONFIG.UI.White
             button.TextSize = 11
-            button.Font = Enum.Font.GothamMedium
+            button.Font = Enum.Font.Gotham
             button.ZIndex = 884
             button.Parent = parent
             Panel.addCorner(button, 7)
@@ -3496,26 +3496,6 @@ Panel.initialize = function()
     end))
     Panel.updatePlayerTPList()
     Panel.toggleSidePanel = function(panel)
-        local isOpening = Panel.panelTargetVisibility[panel]
-        if isOpening == nil then
-            isOpening = panel.Visible
-        end
-
-        -- Settings is independent; only LocalPlayer and Player TP are mutually exclusive.
-        if not isOpening and (panel == Panel.localFrame or panel == Panel.playerTPFrame) then
-            for _, otherPanel in ipairs({Panel.localFrame, Panel.playerTPFrame}) do
-                if otherPanel ~= panel then
-                    local otherIsOpen = Panel.panelTargetVisibility[otherPanel]
-                    if otherIsOpen == nil then
-                        otherIsOpen = otherPanel.Visible
-                    end
-                    if otherIsOpen then
-                        Panel.animatePanel(otherPanel, false)
-                    end
-                end
-            end
-        end
-
         Panel.togglePanel(panel)
     end
 
