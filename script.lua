@@ -843,13 +843,6 @@ Panel.initialize = function()
                             )
                         elseif object:IsA("UIStroke") then
                             object.Enabled = Panel.Appearance.ShowBorders
-                        elseif object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
-                            local baseSize = object:GetAttribute("BaseTextSize")
-                            if not baseSize then
-                                baseSize = object.TextSize
-                                object:SetAttribute("BaseTextSize", baseSize)
-                            end
-                            object.TextSize = math.max(8, math.floor(baseSize * Panel.Appearance.TextScale + 0.5))
                         elseif object.Name == "ClassicStud" then
                             object.BackgroundColor3 = ui.Stud
                             object.Visible = Panel.Appearance.ShowStuds
@@ -865,6 +858,15 @@ Panel.initialize = function()
                             object.BackgroundColor3 = ui.Button
                         elseif object:IsA("TextButton") and object:GetAttribute("KeepThemeColor") ~= true then
                             object.BackgroundColor3 = object:GetAttribute("Active") == true and ui.Orange or ui.Button
+                        end
+
+                        if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+                            local baseSize = object:GetAttribute("BaseTextSize")
+                            if not baseSize then
+                                baseSize = object.TextSize
+                                object:SetAttribute("BaseTextSize", baseSize)
+                            end
+                            object.TextSize = math.max(8, math.floor(baseSize * Panel.Appearance.TextScale + 0.5))
                         end
 
                         if object:IsA("UICorner") then
