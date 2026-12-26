@@ -1,20 +1,24 @@
 # MegaPanel setup
 
 1. Put `script.lua` in `StarterPlayer > StarterPlayerScripts` as a **LocalScript**.
-2. Put `MegaPanelAppearanceStore.server.lua` in `ServerScriptService` as a **Script**.
-3. For DataStore saves while testing in Studio, publish the experience and enable **Game Settings > Security > Enable Studio Access to API Services**.
-4. Test with **Play** so Roblox starts a client and server.
+2. Start the experience with **Play**.
+
+The client script does not require `MegaPanelAppearanceStore.server.lua` to start or to use its local appearance settings.
+
+## Appearance settings
+
+Theme, accent, keybind, and visual settings are stored in a LocalPlayer attribute by the LocalScript. This keeps them available during the current client session, including character respawns. A normal Roblox LocalScript cannot write to a DataStore or persist values after the player leaves and rejoins. Cross-session DataStore persistence requires a server Script; it is optional and is not part of the one-LocalScript setup.
 
 ## Training targets
 
-The aim feature targets training NPCs only. It does not aim at player characters. Either put NPC models under `Workspace/AimTrainingTargets`, or tag each model with `AimTrainingTarget` using CollectionService. Each model needs a living `Humanoid` and a `Head` BasePart. Targets must be visible, on screen, inside the configured FOV radius, and within 1500 studs.
+The aim feature is restricted to training NPCs. It does not target live player characters. Either put NPC models under `Workspace/AimTrainingTargets`, or tag each model with `AimTrainingTarget` using CollectionService. Each model needs a living `Humanoid` and a `Head` BasePart. Targets must be visible, on screen, inside the configured FOV radius, and within 1500 studs.
 
-Auto Shoot also requires an equipped Tool and only activates it while the mouse is over one of those training NPCs.
+Auto Shoot requires an equipped Tool and only activates it while the mouse is over one of those training NPCs.
 
-## ESP and noclip
+## ESP and movement
 
-ESP highlights other player characters and training NPCs currently replicated to the client. With StreamingEnabled, characters outside the client's streamed area cannot be highlighted.
+The client can only inspect characters and NPCs currently replicated to it. With `StreamingEnabled`, distant characters outside the client's streamed area are unavailable.
 
-Noclip is server-authorized for Studio tests. In a published experience, trusted server code must set `player:SetAttribute("MegaPanelTester", true)` for allowed testers. Client-only collision changes can be reverted by the game server.
+Noclip changes collision locally when no optional server authorization RemoteFunction is present. A game server can override client-side collision changes, so local-only Noclip is not guaranteed in a published experience.
 
-Appearance settings are stored by the server under each player's UserId. If DataStore access is disabled or fails, the panel reports the problem in Output and keeps the appearance only for the current client session.
+Anti-AFK is intentionally marked unavailable in this LocalScript because ordinary Roblox LocalScripts do not provide a supported virtual-input API.
