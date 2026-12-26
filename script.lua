@@ -3614,10 +3614,6 @@ Panel.initialize = function()
         local viewportCenter = camera.ViewportSize * 0.5
         local cameraPosition = camera.CFrame.Position
 
-        if not Panel.RunService:IsStudio() then
-            return targets
-        end
-
         for _, player in ipairs(Panel.Players:GetPlayers()) do
             local model = player.Character
             local humanoid = model and model:FindFirstChildOfClass("Humanoid")
@@ -3676,8 +3672,7 @@ Panel.initialize = function()
     Panel.setCurrentTarget = function(model)
         local targetPlayer = model and Panel.Players:GetPlayerFromCharacter(model)
         if model and (
-            not Panel.RunService:IsStudio()
-            or not model.Parent
+            not model.Parent
             or model == Panel.Character
             or not targetPlayer
             or targetPlayer == Panel.LocalPlayer
@@ -3730,11 +3725,7 @@ Panel.initialize = function()
 
     Panel.refreshAimLabUI = function()
         local hasTarget = Panel.state.CurrentTarget ~= nil and Panel.state.CurrentTarget.Parent ~= nil
-        local studioOnly = not Panel.RunService:IsStudio()
-        if studioOnly then
-            Panel.aimLabStatus.Text = "AIMBOT • STUDIO ONLY"
-            Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Yellow
-        elseif not Panel.state.Aimbot then
+        if not Panel.state.Aimbot then
             Panel.aimLabStatus.Text = "AIMBOT • READY"
             Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Green
         elseif hasTarget then
@@ -3747,13 +3738,13 @@ Panel.initialize = function()
 
         Panel.setButtonState(
             Panel.aimbotButton,
-            not studioOnly and Panel.state.Aimbot,
-            studioOnly and "Aimbot: STUDIO ONLY" or ("Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF"))
+            Panel.state.Aimbot,
+            "Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF")
         )
         Panel.setButtonState(
             Panel.aimLabMasterButton,
-            not studioOnly and Panel.state.Aimbot,
-            studioOnly and "AIMBOT: STUDIO ONLY" or ("AIMBOT: " .. (Panel.state.Aimbot and "ON" or "OFF"))
+            Panel.state.Aimbot,
+            "AIMBOT: " .. (Panel.state.Aimbot and "ON" or "OFF")
         )
         Panel.setButtonState(
             Panel.aimLabFOVButton,
@@ -3812,15 +3803,6 @@ Panel.initialize = function()
     end
 
     Panel.setAimbot = function(enabled)
-        if enabled and not Panel.RunService:IsStudio() then
-            Panel.state.Aimbot = false
-            Panel.setCurrentTarget(nil)
-            Panel.aimTargetMarker.Visible = false
-            Panel.refreshAimLabUI()
-            warn("[MegaPanel] Player aim assist is available only in Roblox Studio.")
-            return
-        end
-
         Panel.state.Aimbot = enabled
         if enabled then
             Panel.chooseTarget()
@@ -3838,7 +3820,7 @@ Panel.initialize = function()
     end
 
     Panel.updateAimbot = function(deltaTime)
-        if not Panel.RunService:IsStudio() or not Panel.state.Aimbot then
+        if not Panel.state.Aimbot then
             Panel.aimTargetMarker.Visible = false
             return
         end
@@ -3892,7 +3874,7 @@ Panel.initialize = function()
     end
 
     Panel.findAutoShootTarget = function()
-        if not Panel.RunService:IsStudio() or not Panel.state.Aimbot then
+        if not Panel.state.Aimbot then
             return nil
         end
 
@@ -3910,20 +3892,13 @@ Panel.initialize = function()
     end
     Panel.stopAutoShootInput = function()
         if Panel.autoShootActiveTool and Panel.autoShootActiveTool.Parent then
-            Panel.safeCall("stop Studio test tool", function()
+            Panel.safeCall("stop Auto Shoot tool", function()
                 Panel.autoShootActiveTool:Deactivate()
             end)
         end
         Panel.autoShootActiveTool = nil
     end
     Panel.setAutoShoot = function(enabled)
-        if enabled and not Panel.RunService:IsStudio() then
-            Panel.state.AutoShoot = false
-            Panel.stopAutoShootInput()
-            Panel.setButtonState(Panel.autoShootButton, false, "Auto Shoot: STUDIO ONLY")
-            warn("[MegaPanel] Player auto shoot is available only in Roblox Studio.")
-            return
-        end
         if enabled and not Panel.state.Aimbot then
             Panel.state.AutoShoot = false
             Panel.stopAutoShootInput()
@@ -3954,8 +3929,7 @@ Panel.initialize = function()
         Panel.setButtonState(Panel.autoShootButton, enabled, "Auto Shoot: " .. (enabled and "ON" or "OFF"))
     end
     Panel.updateAutoShoot = function()
-        if not Panel.RunService:IsStudio()
-            or not Panel.state.AutoShoot
+        if not Panel.state.AutoShoot
             or not Panel.state.Aimbot
             or not Panel.isCharacterReady() then
             Panel.stopAutoShootInput()
