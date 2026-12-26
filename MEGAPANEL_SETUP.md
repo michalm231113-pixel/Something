@@ -5,11 +5,11 @@
 3. For DataStore saves while testing in Studio, publish the experience and enable **Game Settings > Security > Enable Studio Access to API Services**.
 4. Test with **Play** so Roblox starts a client and server.
 
-## Training targets
+## Player aim assist
 
-The aim feature targets training NPCs only. It does not aim at player characters. Either put NPC models under `Workspace/AimTrainingTargets`, or tag each model with `AimTrainingTarget` using CollectionService. Each model needs a living `Humanoid` and a `Head` BasePart. Targets must be visible, on screen, inside the configured FOV radius, and within 1500 studs.
+The aim assist targets other player characters only while running in Roblox Studio. It does not target NPCs or activate in published servers. Use Studio's **Start Server** test with multiple clients to try it. Targets must be alive, visible, on screen, inside the configured FOV radius, and within 1500 studs.
 
-Auto Shoot also requires an equipped Tool and only activates it while the mouse is over one of those training NPCs.
+Auto Shoot remains a training-tool feature for NPCs under `Workspace/AimTrainingTargets` or tagged `AimTrainingTarget`. It also requires an equipped Tool and only activates while the mouse is over one of those NPCs.
 
 ## ESP and noclip
 
