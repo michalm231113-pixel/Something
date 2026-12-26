@@ -9,7 +9,7 @@
 
 The aim assist targets other player characters only while running in Roblox Studio. It does not target NPCs or activate in published servers. Use Studio's **Start Server** test with multiple clients to try it. Targets must be alive, visible, on screen, inside the configured FOV radius, and within 1500 studs.
 
-Auto Shoot remains a training-tool feature for NPCs under `Workspace/AimTrainingTargets` or tagged `AimTrainingTarget`. It also requires an equipped Tool and only activates while the mouse is over one of those NPCs.
+Auto Shoot uses the current Studio player aim target. Enable the player aim assist first, equip a Tool, then enable Auto Shoot. It calls the Tool's `Activate()` method while the selected target remains valid. The Tool must implement its firing behavior through `Tool.Activated` (or `Tool:Activate()`).
 
 ## ESP and noclip
 
