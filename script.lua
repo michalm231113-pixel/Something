@@ -2691,7 +2691,7 @@ Panel.initialize = function()
                 return
             end
         else
-            warn("[MegaPanel] Noclip is client-side only because MegaPanelAppearanceStore.server.lua is missing.")
+            warn("[MegaPanel] Noclip is client-side only; the game server may override local collision changes.")
         end
         Panel.state.Noclip = enabled
         if enabled then
