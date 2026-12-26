@@ -3035,8 +3035,9 @@ Panel.initialize = function()
     Panel.highlightFolder.Name = "MegaPanelV13_Highlights"
     Panel.highlightFolder.Parent = workspace
     Panel.highlights = {}
-    Panel.lastHighlightRefresh = 0
-    Panel.lastHighlightInfoRefresh = 0
+    Panel.lastPlayerHighlightRefresh = 0
+    Panel.lastTrainingHighlightRefresh = 0
+    Panel.lastPlayerHighlightInfoRefresh = 0
 
 
 
@@ -3275,15 +3276,15 @@ Panel.initialize = function()
         end
         Panel.highlights[player] = nil
     end
-    Panel.refreshHighlights = function(force)
+    Panel.refreshPlayerHighlights = function(force)
         if not Panel.state.Highlight then
             return
         end
         local now = os.clock()
-        if not force and now - Panel.lastHighlightRefresh < Panel.CONFIG.Highlight.RefreshInterval then
+        if not force and now - Panel.lastPlayerHighlightRefresh < Panel.CONFIG.Highlight.RefreshInterval then
             return
         end
-        Panel.lastHighlightRefresh = now
+        Panel.lastPlayerHighlightRefresh = now
         for _, player in ipairs(Panel.Players:GetPlayers()) do
             if player ~= Panel.LocalPlayer then
                 Panel.safeCall("refresh highlight for " .. player.Name, Panel.createOrUpdateHighlight, player)
@@ -3302,38 +3303,18 @@ Panel.initialize = function()
             end
         end
     end
-    Panel.updateHighlightInfo = function(force)
+    Panel.updatePlayerHighlightInfo = function(force)
         if not Panel.state.Highlight then
             return
         end
         local now = os.clock()
-        if not force and now - Panel.lastHighlightInfoRefresh < Panel.CONFIG.Highlight.InfoRefreshInterval then
+        if not force and now - Panel.lastPlayerHighlightInfoRefresh < Panel.CONFIG.Highlight.InfoRefreshInterval then
             return
         end
-        Panel.lastHighlightInfoRefresh = now
+        Panel.lastPlayerHighlightInfoRefresh = now
         for player in pairs(Panel.highlights) do
-            Panel.safeCall("update highlight info for " .. player.Name, Panel.updatePlayerInfo, player)
+            Panel.safeCall("update player highlight info for " .. player.Name, Panel.updatePlayerInfo, player)
         end
-    end
-    Panel.setHighlight = function(enabled)
-        Panel.state.Highlight = enabled
-        if enabled then
-            Panel.refreshHighlights(true)
-            Panel.updateHighlightInfo(true)
-        else
-            for _, info in pairs(Panel.highlights) do
-                if info.highlight then
-                    Panel.safeCall("release highlight slot", function()
-                        info.highlight:Destroy()
-                    end)
-                    info.highlight = nil
-                end
-                if info.billboard then
-                    info.billboard.Enabled = false
-                end
-            end
-        end
-        Panel.setButtonState(Panel.highlightButton, enabled, "ESP: " .. (enabled and "ON" or "OFF"))
     end
     Panel.addConnection(Panel.highlightButton.MouseButton1Click:Connect(function()
         Panel.safeCall("toggle Highlight", function()
@@ -3498,15 +3479,15 @@ Panel.initialize = function()
         end
         Panel.trainingHighlights[model] = nil
     end
-    Panel.refreshHighlights = function(force)
+    Panel.refreshTrainingHighlights = function(force)
         if not Panel.state.Highlight then
             return
         end
         local now = os.clock()
-        if not force and now - Panel.lastHighlightRefresh < Panel.CONFIG.Highlight.RefreshInterval then
+        if not force and now - Panel.lastTrainingHighlightRefresh < Panel.CONFIG.Highlight.RefreshInterval then
             return
         end
-        Panel.lastHighlightRefresh = now
+        Panel.lastTrainingHighlightRefresh = now
 
         local active = {}
         for _, model in ipairs(Panel.getTrainingTargetModels()) do
@@ -3569,16 +3550,42 @@ Panel.initialize = function()
             end
         end
     end
-    Panel.updateHighlightInfo = function()
-        -- NPC labels refresh with their Highlight instances.
+    -- Public ESP functions dispatch to both independent implementations.
+    -- Player and training-target state stays separate, so neither refresh can
+    -- overwrite or clean up the other's instances.
+    Panel.refreshHighlights = function(force)
+        if not Panel.state.Highlight then
+            return
+        end
+        Panel.refreshPlayerHighlights(force)
+        Panel.refreshTrainingHighlights(force)
+    end
+    Panel.updateHighlightInfo = function(force)
+        if not Panel.state.Highlight then
+            return
+        end
+        Panel.updatePlayerHighlightInfo(force)
+        -- Training labels are updated in refreshTrainingHighlights.
     end
     Panel.setHighlight = function(enabled)
         Panel.state.Highlight = enabled
         if enabled then
             Panel.refreshHighlights(true)
+            Panel.updateHighlightInfo(true)
         else
+            for _, info in pairs(Panel.highlights) do
+                if info.highlight then
+                    Panel.safeCall("release player highlight", function()
+                        info.highlight:Destroy()
+                    end)
+                    info.highlight = nil
+                end
+                if info.billboard then
+                    info.billboard.Enabled = false
+                end
+            end
             for model in pairs(Panel.trainingHighlights) do
-                Panel.clearTrainingHighlight(model)
+                Panel.safeCall("clear training highlight", Panel.clearTrainingHighlight, model)
             end
         end
         Panel.setButtonState(Panel.highlightButton, enabled, "ESP: " .. (enabled and "ON" or "OFF"))
