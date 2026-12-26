@@ -741,19 +741,10 @@ Panel.initialize = function()
         Panel.appearanceSaveGeneration = 0
         local HttpService = game:GetService("HttpService")
         local appearanceAttribute = "MegaPanelAppearanceV1"
-        local appearanceStore = Panel.ReplicatedStorage:WaitForChild("MegaPanelAppearanceStore", 10)
+        -- LocalScript-only appearance storage: this client attribute survives respawns
+        -- during the current session, but Roblox does not persist it after rejoining.
         local savedAppearance
         local savedJson = Panel.LocalPlayer:GetAttribute(appearanceAttribute)
-        if appearanceStore and appearanceStore:IsA("RemoteFunction") then
-            local remoteLoadOk, remoteSavedJson = pcall(function()
-                return appearanceStore:InvokeServer("Load")
-            end)
-            if remoteLoadOk and type(remoteSavedJson) == "string" then
-                savedJson = remoteSavedJson
-            elseif not remoteLoadOk then
-                warn("[MegaPanel] Could not load saved appearance from the server:", remoteSavedJson)
-            end
-        end
         if type(savedJson) == "string" then
             local loadOk, result = pcall(function()
                 return HttpService:JSONDecode(savedJson)
@@ -958,19 +949,8 @@ Panel.initialize = function()
                     return HttpService:JSONEncode(saved)
                 end)
                 if saveOk then
+                    -- Keep settings locally for this client session without requiring a server Script.
                     Panel.LocalPlayer:SetAttribute(appearanceAttribute, encoded)
-                    if appearanceStore and appearanceStore:IsA("RemoteFunction") then
-                        task.spawn(function()
-                            local remoteSaveOk, saved = pcall(function()
-                                return appearanceStore:InvokeServer("Save", encoded)
-                            end)
-                            if not remoteSaveOk or saved ~= true then
-                                warn("[MegaPanel] Server did not save appearance:", saved)
-                            end
-                        end)
-                    else
-                        warn("[MegaPanel] Persistent appearance saving is unavailable. Add MegaPanelAppearanceStore.server.lua to ServerScriptService.")
-                    end
                 else
                     warn("[MegaPanel] Could not encode appearance:", encoded)
                 end
