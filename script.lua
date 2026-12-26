@@ -3604,7 +3604,7 @@ Panel.initialize = function()
         return result == nil or result.Instance:IsDescendantOf(model)
     end
 
-    Panel.getValidTrainingTargets = function(camera)
+    Panel.getValidPlayerTargets = function(camera)
         local targets = {}
         camera = camera or workspace.CurrentCamera
         if not camera then
@@ -3614,11 +3614,22 @@ Panel.initialize = function()
         local viewportCenter = camera.ViewportSize * 0.5
         local cameraPosition = camera.CFrame.Position
 
-        for _, model in ipairs(Panel.getTrainingTargetModels()) do
-            local humanoid = model:FindFirstChildOfClass("Humanoid")
-            local head = model:FindFirstChild("Head")
+        if not Panel.RunService:IsStudio() then
+            return targets
+        end
 
-            if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+        for _, player in ipairs(Panel.Players:GetPlayers()) do
+            local model = player.Character
+            local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+            local head = model and model:FindFirstChild("Head")
+
+            if player ~= Panel.LocalPlayer
+                and model
+                and model:IsDescendantOf(workspace)
+                and humanoid
+                and humanoid.Health > 0
+                and head
+                and head:IsA("BasePart") then
                 local screenPosition, onScreen = camera:WorldToViewportPoint(head.Position)
 
                 if onScreen and screenPosition.Z > 0 then
@@ -3665,9 +3676,11 @@ Panel.initialize = function()
     Panel.setCurrentTarget = function(model)
         local targetPlayer = model and Panel.Players:GetPlayerFromCharacter(model)
         if model and (
-            not model.Parent
+            not Panel.RunService:IsStudio()
+            or not model.Parent
             or model == Panel.Character
-            or targetPlayer ~= nil
+            or not targetPlayer
+            or targetPlayer == Panel.LocalPlayer
         ) then
             model = nil
         end
@@ -3676,7 +3689,9 @@ Panel.initialize = function()
         end
 
         Panel.state.CurrentTarget = model
-        local targetName = model and model.Name or "NONE"
+        local currentTargetPlayer = model and Panel.Players:GetPlayerFromCharacter(model)
+        local targetName = currentTargetPlayer and currentTargetPlayer.DisplayName
+            or (model and model.Name or "NONE")
 
         Panel.aimLabTarget.Text = "TARGET: " .. targetName
         Panel.aimLabTarget.TextColor3 = model and Panel.CONFIG.UI.Yellow or Panel.CONFIG.UI.Gray
@@ -3687,13 +3702,13 @@ Panel.initialize = function()
     end
 
     Panel.chooseTarget = function()
-        local targets = Panel.getValidTrainingTargets(workspace.CurrentCamera)
+        local targets = Panel.getValidPlayerTargets(workspace.CurrentCamera)
         Panel.state.TargetIndex = 1
         Panel.setCurrentTarget(targets[1] and targets[1].Model or nil)
     end
 
     Panel.nextTarget = function()
-        local targets = Panel.getValidTrainingTargets(workspace.CurrentCamera)
+        local targets = Panel.getValidPlayerTargets(workspace.CurrentCamera)
         if #targets == 0 then
             Panel.state.TargetIndex = 1
             Panel.setCurrentTarget(nil)
@@ -3715,7 +3730,11 @@ Panel.initialize = function()
 
     Panel.refreshAimLabUI = function()
         local hasTarget = Panel.state.CurrentTarget ~= nil and Panel.state.CurrentTarget.Parent ~= nil
-        if not Panel.state.Aimbot then
+        local studioOnly = not Panel.RunService:IsStudio()
+        if studioOnly then
+            Panel.aimLabStatus.Text = "AIMBOT • STUDIO ONLY"
+            Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Yellow
+        elseif not Panel.state.Aimbot then
             Panel.aimLabStatus.Text = "AIMBOT • READY"
             Panel.aimLabStatus.TextColor3 = Panel.CONFIG.UI.Green
         elseif hasTarget then
@@ -3728,13 +3747,13 @@ Panel.initialize = function()
 
         Panel.setButtonState(
             Panel.aimbotButton,
-            Panel.state.Aimbot,
-            "Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF")
+            not studioOnly and Panel.state.Aimbot,
+            studioOnly and "Aimbot: STUDIO ONLY" or ("Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF"))
         )
         Panel.setButtonState(
             Panel.aimLabMasterButton,
-            Panel.state.Aimbot,
-            "AIMBOT: " .. (Panel.state.Aimbot and "ON" or "OFF")
+            not studioOnly and Panel.state.Aimbot,
+            studioOnly and "AIMBOT: STUDIO ONLY" or ("AIMBOT: " .. (Panel.state.Aimbot and "ON" or "OFF"))
         )
         Panel.setButtonState(
             Panel.aimLabFOVButton,
@@ -3793,6 +3812,15 @@ Panel.initialize = function()
     end
 
     Panel.setAimbot = function(enabled)
+        if enabled and not Panel.RunService:IsStudio() then
+            Panel.state.Aimbot = false
+            Panel.setCurrentTarget(nil)
+            Panel.aimTargetMarker.Visible = false
+            Panel.refreshAimLabUI()
+            warn("[MegaPanel] Player aim assist is available only in Roblox Studio.")
+            return
+        end
+
         Panel.state.Aimbot = enabled
         if enabled then
             Panel.chooseTarget()
@@ -3807,7 +3835,7 @@ Panel.initialize = function()
     end
 
     Panel.updateAimbot = function(deltaTime)
-        if not Panel.state.Aimbot then
+        if not Panel.RunService:IsStudio() or not Panel.state.Aimbot then
             Panel.aimTargetMarker.Visible = false
             return
         end
@@ -3824,7 +3852,7 @@ Panel.initialize = function()
             return
         end
 
-        local targets = Panel.getValidTrainingTargets(camera)
+        local targets = Panel.getValidPlayerTargets(camera)
         local selectedTarget = nil
         for _, target in ipairs(targets) do
             if target.Model == Panel.state.CurrentTarget then
