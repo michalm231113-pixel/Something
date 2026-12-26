@@ -3827,6 +3827,9 @@ Panel.initialize = function()
         else
             Panel.setCurrentTarget(nil)
             Panel.aimTargetMarker.Visible = false
+            if Panel.state.AutoShoot and Panel.setAutoShoot then
+                Panel.setAutoShoot(false)
+            end
         end
         Panel.refreshAimLabUI()
         if not enabled then
