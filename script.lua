@@ -3626,7 +3626,7 @@ Panel.initialize = function()
             local humanoid = model and model:FindFirstChildOfClass("Humanoid")
             local head = model and model:FindFirstChild("Head")
 
-            if player ~= Panel.LocalPlayer
+            if Panel.isEnemyPlayer(player)
                 and model
                 and model:IsDescendantOf(workspace)
                 and humanoid
@@ -3682,7 +3682,7 @@ Panel.initialize = function()
             not model.Parent
             or model == Panel.Character
             or not targetPlayer
-            or targetPlayer == Panel.LocalPlayer
+            or not Panel.isEnemyPlayer(targetPlayer)
         ) then
             model = nil
         end
