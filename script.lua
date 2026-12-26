@@ -3888,14 +3888,19 @@ Panel.initialize = function()
         Panel.aimTargetMarker.Visible = true
     end
 
-    Panel.findMouseTrainingTarget = function()
-        local mouseTarget = Panel.mouse and Panel.mouse.Target
-        if not mouseTarget then
+    Panel.findAutoShootTarget = function()
+        if not Panel.RunService:IsStudio() or not Panel.state.Aimbot then
             return nil
         end
-        for _, model in ipairs(Panel.getTrainingTargetModels()) do
-            if mouseTarget:IsDescendantOf(model) then
-                return model
+
+        local currentTarget = Panel.state.CurrentTarget
+        if not currentTarget then
+            return nil
+        end
+
+        for _, target in ipairs(Panel.getValidPlayerTargets(workspace.CurrentCamera)) do
+            if target.Model == currentTarget then
+                return currentTarget
             end
         end
         return nil
@@ -3909,6 +3914,19 @@ Panel.initialize = function()
         Panel.autoShootActiveTool = nil
     end
     Panel.setAutoShoot = function(enabled)
+        if enabled and not Panel.RunService:IsStudio() then
+            Panel.state.AutoShoot = false
+            Panel.stopAutoShootInput()
+            Panel.setButtonState(Panel.autoShootButton, false, "Auto Shoot: STUDIO ONLY")
+            warn("[MegaPanel] Player auto shoot is available only in Roblox Studio.")
+            return
+        end
+        if enabled and not Panel.state.Aimbot then
+            Panel.state.AutoShoot = false
+            Panel.stopAutoShootInput()
+            Panel.setButtonState(Panel.autoShootButton, false, "Auto Shoot: ENABLE AIMBOT")
+            return
+        end
         if enabled then
             local hasEquippedTool = false
             if Panel.Character then
@@ -3933,7 +3951,10 @@ Panel.initialize = function()
         Panel.setButtonState(Panel.autoShootButton, enabled, "Auto Shoot: " .. (enabled and "ON" or "OFF"))
     end
     Panel.updateAutoShoot = function()
-        if not Panel.state.AutoShoot or not Panel.isCharacterReady() or not Panel.mouse then
+        if not Panel.RunService:IsStudio()
+            or not Panel.state.AutoShoot
+            or not Panel.state.Aimbot
+            or not Panel.isCharacterReady() then
             Panel.stopAutoShootInput()
             return
         end
@@ -3942,7 +3963,7 @@ Panel.initialize = function()
             return
         end
 
-        local model = Panel.findMouseTrainingTarget()
+        local model = Panel.findAutoShootTarget()
         local humanoid = model and model:FindFirstChildOfClass("Humanoid")
         if not model or not humanoid or humanoid.Health <= 0 then
             Panel.stopAutoShootInput()
