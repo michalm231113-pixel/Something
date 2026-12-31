@@ -140,6 +140,7 @@ Panel.initialize = function()
         FeatureKeys = {
             ToggleGui = Enum.KeyCode.F1,
             Fly = Enum.KeyCode.F,
+            Freecam = Enum.KeyCode.O,
             InfiniteJump = Enum.KeyCode.Z,
             Noclip = Enum.KeyCode.T,
             Aimbot = Enum.KeyCode.X,
@@ -165,6 +166,8 @@ Panel.initialize = function()
     Panel.state = {
         InfiniteJump = false,
         Flying = false,
+        Freecam = false,
+        FreecamSpeed = 50,
         Noclip = false,
         Aimbot = false,
         AutoShoot = false,
@@ -1975,6 +1978,8 @@ Panel.initialize = function()
     Panel.separator.Parent = Panel.separatorSlot
     Panel.localButtonCount += 1
     Panel.flySpeedInput = Panel.createNumberBox("FlySpeed", Panel.state.FlySpeed)
+    Panel.freecamButton = Panel.createLocalButton("Freecam: OFF", Panel.CONFIG.FeatureKeys.Freecam)
+    Panel.freecamSpeedInput = Panel.createNumberBox("Freecam Speed", Panel.state.FreecamSpeed)
     Panel.antiAFKButton = Panel.createLocalButton("Anti-AFK: OFF", Panel.CONFIG.FeatureKeys.AntiAFK)
     Panel.clickTPButton = Panel.createLocalButton("Click TP: OFF", Panel.CONFIG.FeatureKeys.ClickTP)
     Panel.fullBrightButton = Panel.createLocalButton("FullBright: OFF", Panel.CONFIG.FeatureKeys.FullBright)
@@ -2623,6 +2628,72 @@ Panel.initialize = function()
         Panel.setButtonState(Panel.jumpPowerToggle, true, "JumpPower: ON")
         Panel.applyJumpPower()
     end
+    Panel.startFreecam = function()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        Panel.freecamCamera = camera
+        Panel.freecamSavedType = camera.CameraType
+        Panel.freecamSavedSubject = camera.CameraSubject
+        Panel.freecamSavedCFrame = camera.CFrame
+        Panel.freecamSavedFOV = camera.FieldOfView
+        Panel.freecamSavedMouseBehavior = Panel.UserInputService.MouseBehavior
+        local look = camera.CFrame.LookVector
+        Panel.freecamYaw = math.atan2(-look.X, -look.Z)
+        Panel.freecamPitch = math.asin(math.clamp(look.Y, -1, 1))
+        Panel.state.Freecam = true
+        camera.CameraType = Enum.CameraType.Scriptable
+        Panel.UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        Panel.setButtonState(Panel.freecamButton, true, "Freecam: ON (O)")
+    end
+    Panel.stopFreecam = function()
+        Panel.state.Freecam = false
+        local camera = Panel.freecamCamera or workspace.CurrentCamera
+        if camera then
+            camera.CameraType = Panel.freecamSavedType or Enum.CameraType.Custom
+            camera.CameraSubject = Panel.freecamSavedSubject
+            if Panel.freecamSavedCFrame then camera.CFrame = Panel.freecamSavedCFrame end
+            if Panel.freecamSavedFOV then camera.FieldOfView = Panel.freecamSavedFOV end
+        end
+        if Panel.freecamSavedMouseBehavior then
+            Panel.UserInputService.MouseBehavior = Panel.freecamSavedMouseBehavior
+        else
+            Panel.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        end
+        Panel.freecamCamera = nil
+        Panel.setButtonState(Panel.freecamButton, false, "Freecam: OFF (O)")
+    end
+    Panel.toggleFreecam = function()
+        if Panel.state.Freecam then
+            Panel.stopFreecam()
+        else
+            Panel.startFreecam()
+        end
+    end
+    Panel.updateFreecam = function(deltaTime)
+        if not Panel.state.Freecam then return end
+        local camera = workspace.CurrentCamera
+        if not camera then
+            Panel.stopFreecam()
+            return
+        end
+        if Panel.UserInputService:GetFocusedTextBox() then return end
+        local mouseDelta = Panel.UserInputService:GetMouseDelta()
+        Panel.freecamYaw -= mouseDelta.X * 0.0025
+        Panel.freecamPitch = math.clamp(Panel.freecamPitch - mouseDelta.Y * 0.0025, math.rad(-89), math.rad(89))
+        local rotation = CFrame.fromOrientation(Panel.freecamPitch, Panel.freecamYaw, 0)
+        local move = Vector3.zero
+        if Panel.UserInputService:IsKeyDown(Enum.KeyCode.W) then move += rotation.LookVector end
+        if Panel.UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= rotation.LookVector end
+        if Panel.UserInputService:IsKeyDown(Enum.KeyCode.D) then move += rotation.RightVector end
+        if Panel.UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= rotation.RightVector end
+        if Panel.UserInputService:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.yAxis end
+        if Panel.UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.yAxis end
+        local position = camera.CFrame.Position
+        if move.Magnitude > 0 then
+            position += move.Unit * Panel.state.FreecamSpeed * deltaTime
+        end
+        camera.CFrame = CFrame.new(position) * rotation
+    end
     Panel.setFlySpeed = function(value)
         value = tonumber(value)
         if not value then
@@ -2641,6 +2712,17 @@ Panel.initialize = function()
     end))
     Panel.addConnection(Panel.flySpeedInput.FocusLost:Connect(function()
         Panel.safeCall("FlySpeed input", Panel.setFlySpeed, Panel.flySpeedInput.Text)
+    end))
+    Panel.addConnection(Panel.freecamButton.MouseButton1Click:Connect(function()
+        Panel.safeCall("toggle Freecam", Panel.toggleFreecam)
+    end))
+    Panel.addConnection(Panel.freecamSpeedInput.FocusLost:Connect(function()
+        Panel.safeCall("Freecam speed input", function(value)
+            local speed = tonumber(value)
+            if not speed then speed = Panel.state.FreecamSpeed end
+            Panel.state.FreecamSpeed = math.clamp(speed, 1, 1000)
+            Panel.freecamSpeedInput.Text = tostring(Panel.state.FreecamSpeed)
+        end, Panel.freecamSpeedInput.Text)
     end))
     Panel.addConnection(Panel.walkSpeedToggle.MouseButton1Click:Connect(function()
         Panel.safeCall("toggle WalkSpeed", function()
@@ -4393,6 +4475,7 @@ Panel.initialize = function()
                 end)
             end
             Panel.updateFly()
+            Panel.updateFreecam(deltaTime)
             Panel.updateAimLabFOVPosition()
             Panel.updateAimbot(deltaTime)
             Panel.updateAutoShoot()
@@ -4415,6 +4498,7 @@ Panel.initialize = function()
     Panel.featureActionNames = {
         ToggleGui = "MegaPanelV13_ToggleGui",
         Fly = "MegaPanelV13_Fly",
+        Freecam = "MegaPanelV14_Freecam",
         InfiniteJump = "MegaPanelV13_InfiniteJump",
         Noclip = "MegaPanelV13_Noclip",
         Aimbot = "MegaPanelV13_Aimbot",
@@ -4530,6 +4614,9 @@ Panel.initialize = function()
     Panel.bindKey("MegaPanelV13_ToggleGui", Panel.CONFIG.FeatureKeys.ToggleGui, function()
         Panel.toggleGuiVisibility()
     end)
+    Panel.bindKey("MegaPanelV14_Freecam", Panel.CONFIG.FeatureKeys.Freecam, function()
+        Panel.toggleFreecam()
+    end)
     Panel.bindKey("MegaPanelV13_Fly", Panel.CONFIG.FeatureKeys.Fly, function()
         if Panel.state.Flying then
             Panel.stopFlying()
@@ -4585,6 +4672,7 @@ Panel.initialize = function()
     Panel.safeCall("initial highlight refresh", Panel.refreshHighlights)
     Panel.setButtonState(Panel.infiniteJumpButton, Panel.state.InfiniteJump, "Infinite Jump: " .. (Panel.state.InfiniteJump and "ON" or "OFF"))
     Panel.setButtonState(Panel.flyButton, Panel.state.Flying, "Fly: " .. (Panel.state.Flying and "ON" or "OFF"))
+    Panel.setButtonState(Panel.freecamButton, Panel.state.Freecam, "Freecam: " .. (Panel.state.Freecam and "ON (O)" or "OFF (O)"))
     Panel.setButtonState(Panel.aimbotButton, Panel.state.Aimbot, "Aimbot: " .. (Panel.state.Aimbot and "ON" or "OFF"))
     Panel.setButtonState(Panel.autoShootButton, Panel.state.AutoShoot, "Auto Shoot: " .. (Panel.state.AutoShoot and "ON" or "OFF"))
     Panel.refreshAimLabUI()
@@ -4629,6 +4717,9 @@ Panel.initialize = function()
         end
         if Panel.state.Flying then
             Panel.stopFlying()
+        end
+        if Panel.state.Freecam then
+            Panel.stopFreecam()
         end
         if Panel.state.AntiAFK then
             Panel.stopAntiAFK()
