@@ -2631,6 +2631,10 @@ Panel.initialize = function()
     Panel.startFreecam = function()
         local camera = workspace.CurrentCamera
         if not camera then return end
+        if Panel.state.Flying then
+            Panel.stopFlying()
+        end
+        Panel.freecamSavedCamera = camera
         Panel.freecamCamera = camera
         Panel.freecamSavedType = camera.CameraType
         Panel.freecamSavedSubject = camera.CameraSubject
@@ -2641,16 +2645,17 @@ Panel.initialize = function()
         Panel.freecamYaw = math.atan2(-look.X, -look.Z)
         Panel.freecamPitch = math.asin(math.clamp(look.Y, -1, 1))
         Panel.state.Freecam = true
+        camera.CameraSubject = nil
         camera.CameraType = Enum.CameraType.Scriptable
         Panel.UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
         Panel.setButtonState(Panel.freecamButton, true, "Freecam: ON (O)")
     end
     Panel.stopFreecam = function()
         Panel.state.Freecam = false
-        local camera = Panel.freecamCamera or workspace.CurrentCamera
+        local camera = workspace.CurrentCamera
         if camera then
             camera.CameraType = Panel.freecamSavedType or Enum.CameraType.Custom
-            camera.CameraSubject = Panel.freecamSavedSubject
+            camera.CameraSubject = Panel.freecamSavedSubject or Panel.Humanoid
             if Panel.freecamSavedCFrame then camera.CFrame = Panel.freecamSavedCFrame end
             if Panel.freecamSavedFOV then camera.FieldOfView = Panel.freecamSavedFOV end
         end
@@ -2660,6 +2665,7 @@ Panel.initialize = function()
             Panel.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
         end
         Panel.freecamCamera = nil
+        Panel.freecamSavedCamera = nil
         Panel.setButtonState(Panel.freecamButton, false, "Freecam: OFF (O)")
     end
     Panel.toggleFreecam = function()
@@ -2672,9 +2678,12 @@ Panel.initialize = function()
     Panel.updateFreecam = function(deltaTime)
         if not Panel.state.Freecam then return end
         local camera = workspace.CurrentCamera
-        if not camera then
-            Panel.stopFreecam()
-            return
+        if not camera then return end
+        -- Keep the camera detached from the character if Roblox replaces CurrentCamera.
+        if camera ~= Panel.freecamCamera then
+            Panel.freecamCamera = camera
+            camera.CameraSubject = nil
+            camera.CameraType = Enum.CameraType.Scriptable
         end
         if Panel.UserInputService:GetFocusedTextBox() then return end
         local mouseDelta = Panel.UserInputService:GetMouseDelta()
@@ -2692,7 +2701,9 @@ Panel.initialize = function()
         if move.Magnitude > 0 then
             position += move.Unit * Panel.state.FreecamSpeed * deltaTime
         end
+        camera.CameraType = Enum.CameraType.Scriptable
         camera.CFrame = CFrame.new(position) * rotation
+        camera.Focus = CFrame.new(position + rotation.LookVector * 12)
     end
     Panel.setFlySpeed = function(value)
         value = tonumber(value)
